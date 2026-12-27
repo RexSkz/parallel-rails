@@ -113,8 +113,6 @@ export default class SceneEditor extends SceneBase {
         this.unsubscribeBrightness = null;
         this.resourceToLoad = {
             audio: [
-                'se/hit-00.mp3',
-                'se/hit-01.mp3',
                 'se/metronome-1.mp3',
                 'se/metronome-2.mp3',
                 this.audioUrl

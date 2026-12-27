@@ -48,17 +48,22 @@ export default class SceneBase {
 
     waitLoading() {
         return new Promise<void>((resolve) => {
-            const loadingText = 'Loading resources...\nReceiving file...';
-            G.rootStage.addChild(this.loadingBar = G.graphics.createText(loadingText, {}, (w: number, h: number, self: any) => ({
-                x: 10,
-                y: h - self.height - 10
-            })));
             G.resource.load(this.resourceToLoad);
             window.Debug?.log('resource', 'Started scene resource load', {
                 scene: this.getSceneName(),
                 audio: this.resourceToLoad.audio.length,
                 graphics: this.resourceToLoad.graphics.length
             });
+            if (G.resource.remains <= 0) {
+                window.Debug?.log('resource', 'Finished scene resource load (all cached)', { scene: this.getSceneName() });
+                resolve();
+                return;
+            }
+            const loadingText = 'Loading resources...\nReceiving file...';
+            G.rootStage.addChild(this.loadingBar = G.graphics.createText(loadingText, {}, (w: number, h: number, self: any) => ({
+                x: 10,
+                y: h - self.height - 10
+            })));
             renderLoop(() => {
                 if (G.resource.remains <= 0) {
                     G.rootStage.removeChild(this.loadingBar);

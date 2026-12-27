@@ -3,7 +3,7 @@
  * @author Rex Zeng
  */
 
-import { Assets, Container, Graphics, Sprite, Text } from 'pixi.js';
+import { Container, Graphics, Sprite, Text } from 'pixi.js';
 import G from '../Global';
 import { CYBER_THEME } from '../Theme';
 import SceneBase from './SceneBase';
@@ -57,7 +57,6 @@ export default class SceneMusicSelect extends SceneBase {
         this.coverLoadToken = 0;
         this.loadResource({
             audio: [
-                'bgm/voltexes-ii.mp3',
                 'se/menu-cursor.mp3',
                 'se/menu-click.mp3',
                 'se/menu-back.mp3'
@@ -69,7 +68,15 @@ export default class SceneMusicSelect extends SceneBase {
     }
 
     async onInitialize() {
-        G.audio.playBGM('bgm/voltexes-ii.mp3');
+        if (G.resource.audio('bgm/voltexes-ii.mp3')) {
+            G.audio.playBGM('bgm/voltexes-ii.mp3');
+        } else {
+            void G.resource.loadAudio('bgm/voltexes-ii.mp3').then((loaded) => {
+                if (loaded && G.scene === this) {
+                    G.audio.playBGM('bgm/voltexes-ii.mp3');
+                }
+            });
+        }
         this.stage.addChild(G.graphics.createImage('graphics/music-select-bg.jpg', {
             position: 'center',
             size: 'cover'
@@ -471,8 +478,8 @@ export default class SceneMusicSelect extends SceneBase {
     private async loadCoverArtwork(src: string) {
         const token = ++this.coverLoadToken;
         try {
-            const texture = await Assets.load(src);
-            if (token !== this.coverLoadToken || G.scene !== this) {
+            const texture = await G.resource.loadTexture(src);
+            if (!texture || token !== this.coverLoadToken || G.scene !== this) {
                 return;
             }
             if (this.coverSprite) {

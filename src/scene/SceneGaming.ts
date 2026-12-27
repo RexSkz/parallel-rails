@@ -96,8 +96,6 @@ export default class SceneGaming extends SceneBase {
         this.skipDelayedAudioStop = false;
         this.resourceToLoad = {
             audio: [
-                'se/hit-00.mp3',
-                'se/hit-01.mp3',
                 'se/menu-cursor.mp3',
                 'se/menu-click.mp3',
                 'se/menu-back.mp3',

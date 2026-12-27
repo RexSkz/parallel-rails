@@ -32,13 +32,21 @@ export default class SceneTitle extends SceneBase {
         this.ambientPhase = 0;
         this.unsubscribeBrightness = null;
         this.loadResource({
-            audio: ['bgm/sedap-malam.mp3', 'se/menu-click.mp3'],
+            audio: ['se/menu-click.mp3'],
             graphics: ['graphics/title-bg.jpg']
         });
     }
 
     onInitialize() {
-        G.audio.playBGM('bgm/sedap-malam.mp3', 2);
+        if (G.resource.audio('bgm/sedap-malam.mp3')) {
+            G.audio.playBGM('bgm/sedap-malam.mp3', 2);
+        } else {
+            void G.resource.loadAudio('bgm/sedap-malam.mp3').then((loaded) => {
+                if (loaded && G.scene === this) {
+                    G.audio.playBGM('bgm/sedap-malam.mp3', 2);
+                }
+            });
+        }
         this.stage.addChild(G.graphics.createImage('graphics/title-bg.jpg', {
             position: 'center',
             size: 'cover'
