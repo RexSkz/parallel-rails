@@ -18,7 +18,8 @@ import type { BeatmapData, GameplayScoreState, HitInputState, MusicMeta, SceneDe
 import { loadBeatmap } from '../BeatmapApi';
 import { getHitObjectEndTime1000, sanitizeBeatmapData } from '../gameplay/BeatmapSanitizer';
 import { judgeHit, judgeSliderTail } from '../gameplay/GameHitJudge';
-import { applyScore, createScoreState } from '../gameplay/GameScoreTracker';
+import { applyScore, calculateAccuracy, createScoreState } from '../gameplay/GameScoreTracker';
+import type { GameplayReplay, ReplayInputEvent } from '../gameplay/GameplayReplay';
 
 type PauseButtonEntry = {
     container: Container;
@@ -27,7 +28,7 @@ type PauseButtonEntry = {
     label: Text;
     hint: Text;
     accentColor: number;
-    action: 'continue' | 'retry' | 'select';
+    action: 'continue' | 'retry' | 'result' | 'select';
 };
 
 export default class SceneGaming extends SceneBase {
@@ -63,10 +64,26 @@ export default class SceneGaming extends SceneBase {
     pauseStatsText!: Text;
     pauseButtons: PauseButtonEntry[];
     skipDelayedAudioStop: boolean;
+    isReplay: boolean;
+    replay: GameplayReplay | null;
+    replayCursor: number;
+    replayGreenHeld: boolean;
+    replayOrangeHeld: boolean;
+    recordedEvents: ReplayInputEvent[];
+    lastRecordedGreenHeld: boolean;
+    lastRecordedOrangeHeld: boolean;
 
-    constructor(musicId: number) {
+    constructor(musicId: number, replay: GameplayReplay | null = null) {
         super();
         this.musicId = musicId;
+        this.replay = replay;
+        this.isReplay = Boolean(replay);
+        this.replayCursor = 0;
+        this.replayGreenHeld = false;
+        this.replayOrangeHeld = false;
+        this.recordedEvents = [];
+        this.lastRecordedGreenHeld = false;
+        this.lastRecordedOrangeHeld = false;
         this.music = G.musics[musicId] as MusicMeta;
         this.audioUrl = `songs/${this.music.audio}`;
         this.bgUrl = `songs/${this.music.bg}`;
@@ -138,14 +155,13 @@ export default class SceneGaming extends SceneBase {
         this.kiaiVfx = new WindowKiaiVfx();
         this.addWindow(this.kiaiVfx);
 
-        // Load beatmap (cloud first, static .pr fallback)
+        // Load beatmap (replay snapshot in replay mode; cloud first, static .pr fallback in live play)
         this.data.duration = this.audio.buffer.duration;
-        const loaded = await loadBeatmap(this.music);
-        if (loaded) {
+        if (this.replay) {
             const sanitized = sanitizeBeatmapData({
                 ...this.data,
-                timingPoints: loaded.timingPoints,
-                hitObjects: loaded.hitObjects,
+                timingPoints: this.replay.timingPoints.map(tp => ({ ...tp })),
+                hitObjects: this.replay.hitObjects.map(obj => ({ ...obj })),
                 duration: this.audio.buffer.duration
             });
             this.data.timingPoints = sanitized.timingPoints;
@@ -155,10 +171,26 @@ export default class SceneGaming extends SceneBase {
                 this.timingCursor = G.tick.createCursorByTime(0);
             }
         } else {
-            window.Debug?.log('gameplay', 'Failed to load beatmap file', {
-                artist: this.data.artist,
-                name: this.data.name
-            });
+            const loaded = await loadBeatmap(this.music);
+            if (loaded) {
+                const sanitized = sanitizeBeatmapData({
+                    ...this.data,
+                    timingPoints: loaded.timingPoints,
+                    hitObjects: loaded.hitObjects,
+                    duration: this.audio.buffer.duration
+                });
+                this.data.timingPoints = sanitized.timingPoints;
+                this.data.hitObjects = sanitized.hitObjects;
+                if (this.data.timingPoints.length > 0) {
+                    G.tick.tp = this.data.timingPoints;
+                    this.timingCursor = G.tick.createCursorByTime(0);
+                }
+            } else {
+                window.Debug?.log('gameplay', 'Failed to load beatmap file', {
+                    artist: this.data.artist,
+                    name: this.data.name
+                });
+            }
         }
 
         // Hit objects & rails
@@ -207,6 +239,27 @@ export default class SceneGaming extends SceneBase {
         songPill.addChild(songTitle);
         G.graphics.setPosition(songPill, { x: 16, y: 14 });
         this.stage.addChild(songPill);
+
+        if (this.isReplay) {
+            const replayPill = new Container();
+            replayPill.label = 'HUD_REPLAY_BADGE';
+            const badgeText = G.graphics.createText('● REPLAY   ·   ESC PAUSE', {
+                fontFamily: CYBER_THEME.fontMono,
+                fontSize: 11,
+                fontWeight: '700',
+                letterSpacing: 1.4,
+                fill: CYBER_THEME.textGold
+            }, { x: 12, y: 7 });
+            const badgeW = badgeText.width + 24;
+            const badgeBg = new Graphics();
+            badgeBg.roundRect(0, 0, badgeW, 28, 8);
+            badgeBg.fill({ color: CYBER_THEME.panelBg, alpha: 0.82 });
+            badgeBg.stroke({ width: 1.2, color: CYBER_THEME.bonusGold, alpha: 0.85 });
+            replayPill.addChild(badgeBg);
+            replayPill.addChild(badgeText);
+            G.graphics.setPosition(replayPill, { x: 16, y: 58 });
+            this.stage.addChild(replayPill);
+        }
 
         // Top-right frosted score & accuracy card
         const scoreHud = new Container();
@@ -285,7 +338,7 @@ export default class SceneGaming extends SceneBase {
         this.pauseOverlay.addChild(scrim);
 
         const panelW = 368;
-        const panelH = 356;
+        const panelH = this.isReplay ? 422 : 356;
         this.pausePanel = new Container();
         this.pausePanel.label = 'PAUSE_PANEL';
 
@@ -295,15 +348,15 @@ export default class SceneGaming extends SceneBase {
         panelBg.stroke({ width: 1.5, color: CYBER_THEME.panelBorder, alpha: 0.52 });
         // Top luminous accent bar
         panelBg.roundRect(24, 0, panelW - 48, 3, 2);
-        panelBg.fill({ color: CYBER_THEME.railCyan, alpha: 0.9 });
+        panelBg.fill({ color: this.isReplay ? CYBER_THEME.bonusGold : CYBER_THEME.railCyan, alpha: 0.9 });
         this.pausePanel.addChild(panelBg);
 
-        const titleText = G.graphics.createText('PAUSED', {
+        const titleText = G.graphics.createText(this.isReplay ? 'REPLAY PAUSED' : 'PAUSED', {
             fontFamily: CYBER_THEME.fontMono,
             fontSize: 28,
             fontWeight: '700',
             letterSpacing: 4,
-            fill: CYBER_THEME.textPrimary
+            fill: this.isReplay ? CYBER_THEME.textGold : CYBER_THEME.textPrimary
         }, { x: panelW * 0.5, y: 28 });
         titleText.anchor.set(0.5, 0);
         this.pausePanel.addChild(titleText);
@@ -332,15 +385,22 @@ export default class SceneGaming extends SceneBase {
         this.pausePanel.addChild(divider);
 
         const buttonSpecs: Array<{
-            action: 'continue' | 'retry' | 'select';
+            action: 'continue' | 'retry' | 'result' | 'select';
             label: string;
             hint: string;
             accentColor: number;
-        }> = [
-            { action: 'continue', label: 'Continue', hint: 'ESC', accentColor: CYBER_THEME.emerald },
-            { action: 'retry', label: 'Retry', hint: 'RESTART', accentColor: CYBER_THEME.amber },
-            { action: 'select', label: 'Song select', hint: 'EXIT', accentColor: CYBER_THEME.danger }
-        ];
+        }> = this.isReplay
+            ? [
+                { action: 'continue', label: 'Continue', hint: 'ESC', accentColor: CYBER_THEME.emerald },
+                { action: 'retry', label: 'Restart Replay', hint: 'REPLAY', accentColor: CYBER_THEME.bonusGold },
+                { action: 'result', label: 'Result Screen', hint: 'SCORE', accentColor: CYBER_THEME.railCyan },
+                { action: 'select', label: 'Song select', hint: 'EXIT', accentColor: CYBER_THEME.danger }
+            ]
+            : [
+                { action: 'continue', label: 'Continue', hint: 'ESC', accentColor: CYBER_THEME.emerald },
+                { action: 'retry', label: 'Retry', hint: 'RESTART', accentColor: CYBER_THEME.amber },
+                { action: 'select', label: 'Song select', hint: 'EXIT', accentColor: CYBER_THEME.danger }
+            ];
 
         const btnW = panelW - 56;
         const btnH = 52;
@@ -510,8 +570,28 @@ export default class SceneGaming extends SceneBase {
             if (this.audio) {
                 this.audio.pause();
             }
-            window.Debug?.log('gameplay', 'Retry song from pause menu', { musicId: this.musicId });
-            G.scene = new SceneGaming(this.musicId);
+            window.Debug?.log('gameplay', this.isReplay ? 'Restart replay from pause menu' : 'Retry song from pause menu', { musicId: this.musicId });
+            G.scene = new SceneGaming(this.musicId, this.isReplay ? this.replay : null);
+            return;
+        }
+        if (entry.action === 'result' && this.replay) {
+            G.audio.playSE('se/menu-back.mp3');
+            this.skipDelayedAudioStop = true;
+            this.paused = false;
+            if (this.audio) {
+                this.audio.pause();
+            }
+            const summary = this.replay.summary;
+            G.scene = new SceneScore(
+                this.bgUrl,
+                this.music,
+                {},
+                summary.hitResults,
+                summary.score,
+                summary.maxCombo,
+                this.replay.hitObjects.length,
+                this.replay
+            );
             return;
         }
         G.audio.playSE('se/menu-back.mp3');
@@ -548,18 +628,7 @@ export default class SceneGaming extends SceneBase {
 
     private updateHudReadout(isKiai: boolean) {
         this.scoreText.text = this.scoreState.currentScore.toString().padStart(7, '0');
-
-        const hits = this.scoreState.hitResults;
-        const totalJudged = Object.values(hits).reduce((sum, v) => sum + v, 0);
-        const accuracy = totalJudged <= 0
-            ? 100
-            : Math.min(100, (
-                ((hits['50'] || 0) * 50
-                + (hits['100'] || 0) * 100
-                + (hits['200'] || 0) * 200
-                + ((hits['300'] || 0) + (hits['300g'] || 0)) * 300)
-                / (totalJudged * 300) * 100
-            ));
+        const accuracy = calculateAccuracy(this.scoreState.hitResults, 100);
         this.accuracyText.text = `${accuracy.toFixed(1)}%`;
 
         this.comboPopScale += (1 - this.comboPopScale) * 0.2;
@@ -622,10 +691,100 @@ export default class SceneGaming extends SceneBase {
         const kiaiState = this.kiaiVfx.getState();
 
         this.hitObjectWindow.update(time, kiaiState);
+
+        if (this.isReplay && this.replay) {
+            const now1000 = time * 1000;
+            let ended = false;
+            while (this.replayCursor < this.replay.events.length && this.replay.events[this.replayCursor].time1000 <= now1000) {
+                const ev = this.replay.events[this.replayCursor++];
+                this.replayGreenHeld = ev.greenHeld;
+                this.replayOrangeHeld = ev.orangeHeld;
+                const replayInput: HitInputState = {
+                    greenPressed: ev.greenPressed,
+                    orangePressed: ev.orangePressed,
+                    greenReleased: ev.greenReleased,
+                    orangeReleased: ev.orangeReleased,
+                    greenHeld: ev.greenHeld,
+                    orangeHeld: ev.orangeHeld,
+                    bonusPressed: ev.bonusPressed,
+                    notePressed: ev.greenPressed || ev.orangePressed,
+                    anyPressed: ev.greenPressed || ev.orangePressed || ev.bonusPressed
+                };
+                if (this.processGameplayStep(ev.time1000 / 1000, replayInput)) {
+                    ended = true;
+                    break;
+                }
+            }
+            if (!ended) {
+                const idleInput: HitInputState = {
+                    greenPressed: false,
+                    orangePressed: false,
+                    greenReleased: false,
+                    orangeReleased: false,
+                    greenHeld: this.replayGreenHeld,
+                    orangeHeld: this.replayOrangeHeld,
+                    bonusPressed: false,
+                    notePressed: false,
+                    anyPressed: false
+                };
+                this.processGameplayStep(time, idleInput);
+            }
+        } else {
+            const hitInput = this.getHitInputState();
+            this.recordInputEventIfNeeded(time, hitInput);
+            this.processGameplayStep(time, hitInput);
+        }
+
+        this.updateTimingWindow(kiaiState.isKiai);
+        this.hitScoreWindow.update();
+        this.rankGaugeWindow.update();
+        this.updateHudReadout(kiaiState.isKiai);
+    }
+
+    private recordInputEventIfNeeded(time: number, hitInput: HitInputState) {
+        const hasEdge = hitInput.anyPressed || hitInput.greenReleased || hitInput.orangeReleased;
+        const heldChanged = hitInput.greenHeld !== this.lastRecordedGreenHeld || hitInput.orangeHeld !== this.lastRecordedOrangeHeld;
+        if (!hasEdge && !heldChanged) {
+            return;
+        }
+        this.lastRecordedGreenHeld = hitInput.greenHeld;
+        this.lastRecordedOrangeHeld = hitInput.orangeHeld;
+        this.recordedEvents.push({
+            time1000: Math.round(time * 1000),
+            greenPressed: hitInput.greenPressed,
+            orangePressed: hitInput.orangePressed,
+            greenReleased: hitInput.greenReleased,
+            orangeReleased: hitInput.orangeReleased,
+            bonusPressed: hitInput.bonusPressed,
+            greenHeld: hitInput.greenHeld,
+            orangeHeld: hitInput.orangeHeld
+        });
+    }
+
+    private buildReplaySnapshot(): GameplayReplay {
+        if (this.replay) {
+            return this.replay;
+        }
+        const hitResultsCopy: Record<string, number> = { ...this.scoreState.hitResults };
+        return {
+            musicId: this.musicId,
+            recordedAt: new Date().toISOString(),
+            timingPoints: this.data.timingPoints.map(tp => ({ ...tp })),
+            hitObjects: this.data.hitObjects.map(obj => ({ ...obj })),
+            events: this.recordedEvents.slice(),
+            summary: {
+                score: this.scoreState.currentScore,
+                maxCombo: this.scoreState.maxCombo,
+                accuracy: calculateAccuracy(hitResultsCopy, 0),
+                hitResults: hitResultsCopy
+            }
+        };
+    }
+
+    private processGameplayStep(time: number, hitInput: HitInputState): boolean {
         const hitObject = this.data.hitObjects[this.hitIndex] || null;
         const imminentNote = hitObject !== null && Math.abs(time * 1000 - hitObject.pos1000) <= 160;
         const gameplayInputEnabled = this.hitObjectWindow.canAcceptGameplayInput(time * 1000) || imminentNote;
-        const hitInput = this.getHitInputState();
         const isIncomingSlider = hitObject?.type === 1 && Math.abs(time * 1000 - hitObject.pos1000) <= 240;
 
         if (gameplayInputEnabled && hitInput.greenPressed) {
@@ -639,28 +798,33 @@ export default class SceneGaming extends SceneBase {
             this.hitObjectWindow.pulseJudgementRing(CYBER_THEME.bonusGold);
         }
 
+        const effectiveInput: HitInputState = gameplayInputEnabled ? hitInput : {
+            ...hitInput,
+            greenPressed: false,
+            orangePressed: false,
+            greenReleased: false,
+            orangeReleased: false,
+            greenHeld: false,
+            orangeHeld: false,
+            bonusPressed: false,
+            notePressed: false,
+            anyPressed: false
+        };
+
         if (this.activeSliderIndex !== null) {
             const activeSliderObject = this.data.hitObjects[this.activeSliderIndex] || null;
             const sliderTailResult = activeSliderObject
-                ? judgeSliderTail(activeSliderObject, time, gameplayInputEnabled ? hitInput : {
-                    ...hitInput,
-                    greenPressed: false,
-                    orangePressed: false,
-                    greenReleased: false,
-                    orangeReleased: false,
-                    greenHeld: false,
-                    orangeHeld: false,
-                    bonusPressed: false,
-                    notePressed: false,
-                    anyPressed: false
-                })
+                ? judgeSliderTail(activeSliderObject, time, effectiveInput)
                 : null;
             if (sliderTailResult) {
                 if (sliderTailResult.judgement > 0) {
                     G.audio.playHitSound('sliderRelease');
                 }
                 this.hitObjectWindow.objectHit(this.activeSliderIndex, sliderTailResult.judgement);
-                this.hitScoreWindow.objectHit(sliderTailResult.judgement);
+                this.hitScoreWindow.objectHit(
+                    sliderTailResult.judgement,
+                    sliderTailResult.type === '300g' ? '300g' : undefined
+                );
                 this.triggerVisualHitFeedback(sliderTailResult.judgement, activeSliderObject?.color, false, 0.5);
                 this.updateRecords(Math.max(sliderTailResult.judgement, 0), sliderTailResult.type, Math.trunc(time * 1000));
                 if (sliderTailResult.consumeObject !== false) {
@@ -672,24 +836,10 @@ export default class SceneGaming extends SceneBase {
                     this.activeSliderIndex = null;
                 }
             }
-            this.updateTimingWindow(kiaiState.isKiai);
-            this.hitScoreWindow.update();
-            this.rankGaugeWindow.update();
-            this.updateHudReadout(kiaiState.isKiai);
-            return;
+            return false;
         }
-        const result = judgeHit(hitObject, time, gameplayInputEnabled ? hitInput : {
-            ...hitInput,
-            greenPressed: false,
-            orangePressed: false,
-            greenReleased: false,
-            orangeReleased: false,
-            greenHeld: false,
-            orangeHeld: false,
-            bonusPressed: false,
-            notePressed: false,
-            anyPressed: false
-        });
+
+        const result = judgeHit(hitObject, time, effectiveInput);
         if (hitObject && result && this.hitIndex < this.data.hitObjects.length) {
             window.Debug?.log('gameplay-hit', `Judged ${result.type}`, {
                 objectIndex: this.hitIndex,
@@ -711,7 +861,10 @@ export default class SceneGaming extends SceneBase {
                 } else {
                     this.hitObjectWindow.objectHit(this.hitIndex, result.judgement);
                 }
-                this.hitScoreWindow.objectHit(result.judgement, hitObject.type === 2 && result.judgement > 0 ? 'bonus' : undefined);
+                const scoreTextKey = hitObject.type === 2 && result.judgement > 0
+                    ? 'bonus'
+                    : (result.type === '300g' ? '300g' : undefined);
+                this.hitScoreWindow.objectHit(result.judgement, scoreTextKey);
                 this.triggerVisualHitFeedback(result.judgement, hitObject.color, hitObject.type === 2, isSliderHead ? 0.5 : 1);
             }
             this.updateRecords(Math.max(result.judgement, 0), result.type, Math.trunc(time * 1000), Boolean(result.preserveCombo));
@@ -727,24 +880,26 @@ export default class SceneGaming extends SceneBase {
             const lastHitObject = this.data.hitObjects[this.hitIndex - 1] || null;
             const endTime1000 = getHitObjectEndTime1000(lastHitObject);
             if (!lastHitObject || time * 1000 > endTime1000 + 1000) {
-                window.Debug?.log('gameplay', 'Finished song and entering result scene', {
+                const replay = this.buildReplaySnapshot();
+                window.Debug?.log('gameplay', this.isReplay ? 'Finished replay and returning to result scene' : 'Finished song and entering result scene', {
                     score: this.scoreState.currentScore,
                     maxCombo: this.scoreState.maxCombo,
-                    timingCursor: this.timingCursor ? {
-                        timingPointIndex: this.timingCursor.timingPointIndex,
-                        tickIndex: this.timingCursor.tickIndex,
-                        startTime: this.timingCursor.startTime,
-                        endTime: this.timingCursor.endTime,
-                        mod: this.timingCursor.mod
-                    } : null
+                    recordedEvents: replay.events.length
                 });
-                G.scene = new SceneScore(this.bgUrl, this.music, this.scoreState.scorePoints, this.scoreState.hitResults, this.scoreState.currentScore, this.scoreState.maxCombo, this.data.hitObjects.length);
+                G.scene = new SceneScore(
+                    this.bgUrl,
+                    this.music,
+                    this.scoreState.scorePoints,
+                    this.scoreState.hitResults,
+                    this.scoreState.currentScore,
+                    this.scoreState.maxCombo,
+                    this.data.hitObjects.length,
+                    replay
+                );
+                return true;
             }
         }
-        this.updateTimingWindow(kiaiState.isKiai);
-        this.hitScoreWindow.update();
-        this.rankGaugeWindow.update();
-        this.updateHudReadout(kiaiState.isKiai);
+        return false;
     }
 
     updateTimingWindow(isKiai = false) {

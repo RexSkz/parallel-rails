@@ -322,13 +322,14 @@ export default class MobileKeypad {
         }
         const scene = G.scene as {
             paused?: boolean;
+            isReplay?: boolean;
             helpWindow?: { stage?: { visible?: boolean } };
             tpWindow?: HTMLDivElement;
         } | null;
         if (!scene) {
             return false;
         }
-        if (scene.paused) {
+        if (scene.paused || scene.isReplay) {
             return true;
         }
         if (scene.helpWindow?.stage?.visible) {

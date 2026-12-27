@@ -6,20 +6,21 @@
 import { Container, Graphics } from 'pixi.js';
 import G from '../Global';
 import { CYBER_THEME } from '../Theme';
+import { calculateAccuracy } from '../gameplay/GameScoreTracker';
+import type { GameplayReplay } from '../gameplay/GameplayReplay';
 import SceneBase from './SceneBase';
+import SceneGaming from './SceneGaming';
 import SceneMusicSelect from './SceneMusicSelect';
 import type { MusicMeta, SceneDebugSnapshot } from '../types';
 
-function getRank(score: number, totalObjects: number, hitResults: Record<string, number>) {
-    if (totalObjects <= 0) {
+function getRank(accuracyPercent: number, totalJudged: number) {
+    if (totalJudged <= 0) {
         return 'N/A';
     }
-    const perfect = (hitResults['300g'] || 0) + (hitResults['300'] || 0);
-    const accuracy = score <= 0 ? 0 : perfect / totalObjects;
-    if (accuracy >= 0.95) return 'SS';
-    if (accuracy >= 0.85) return 'S';
-    if (accuracy >= 0.7) return 'A';
-    if (accuracy >= 0.5) return 'B';
+    if (accuracyPercent >= 95) return 'SS';
+    if (accuracyPercent >= 85) return 'S';
+    if (accuracyPercent >= 70) return 'A';
+    if (accuracyPercent >= 50) return 'B';
     return 'C';
 }
 
@@ -41,10 +42,20 @@ export default class SceneScore extends SceneBase {
     score: number;
     combo: number;
     totalObjects: number;
+    replay: GameplayReplay | null;
     dimOverlay!: Graphics;
     unsubscribeBrightness: (() => void) | null;
 
-    constructor(bgUrl: string, music: MusicMeta, scorePoints: Record<number, number>, hitResults: Record<string, number>, score: number, combo: number, totalObjects: number) {
+    constructor(
+        bgUrl: string,
+        music: MusicMeta,
+        scorePoints: Record<number, number>,
+        hitResults: Record<string, number>,
+        score: number,
+        combo: number,
+        totalObjects: number,
+        replay: GameplayReplay | null = null
+    ) {
         super();
         this.bgUrl = bgUrl;
         this.music = music;
@@ -53,19 +64,20 @@ export default class SceneScore extends SceneBase {
         this.score = score;
         this.combo = combo;
         this.totalObjects = totalObjects;
+        this.replay = replay;
         this.unsubscribeBrightness = null;
     }
 
     async onInitialize() {
-        const rank = getRank(this.score, this.totalObjects, this.hitResults);
-        const totalHits = Object.values(this.hitResults).reduce((sum, value) => sum + value, 0);
-        const accuracyBase = this.totalObjects > 0 ? Math.min(100, totalHits <= 0 ? 0 : (
-            ((this.hitResults['50'] || 0) * 50
-            + (this.hitResults['100'] || 0) * 100
-            + (this.hitResults['200'] || 0) * 200
-            + ((this.hitResults['300'] || 0) + (this.hitResults['300g'] || 0)) * 300)
-            / (this.totalObjects * 300) * 100
-        )) : 0;
+        const missCount = (this.hitResults['0'] || 0) + (this.hitResults['-1'] || 0) + (this.hitResults['-2'] || 0);
+        const totalJudged = (this.hitResults['300g'] || 0)
+            + (this.hitResults['300'] || 0)
+            + (this.hitResults['200'] || 0)
+            + (this.hitResults['100'] || 0)
+            + (this.hitResults['50'] || 0)
+            + missCount;
+        const accuracyBase = calculateAccuracy(this.hitResults, 0);
+        const rank = getRank(accuracyBase, totalJudged);
 
         this.stage.addChild(G.graphics.createImage(this.bgUrl, (_w: number, _h: number, _self: any) => ({
             position: 'center',
@@ -190,35 +202,104 @@ export default class SceneScore extends SceneBase {
             card.addChild(valText);
         });
 
-        // Clickable return button
-        const returnBtn = new Container();
-        returnBtn.label = 'BTN_RETURN_SELECT';
-        returnBtn.x = 36;
-        returnBtn.y = cardH - 68;
-        returnBtn.eventMode = 'static';
-        returnBtn.cursor = 'pointer';
-        const retBg = new Graphics();
-        retBg.roundRect(0, 0, cardW - 72, 42, 10);
-        retBg.fill({ color: CYBER_THEME.railCyan, alpha: 0.18 });
-        retBg.stroke({ width: 1.4, color: CYBER_THEME.railCyan, alpha: 0.85 });
-        returnBtn.addChild(retBg);
-        const retText = G.graphics.createText('RETURN TO TRANSIT TERMINAL  [ESC / ENTER]', {
-            fontFamily: CYBER_THEME.fontMono,
-            fontSize: 13,
-            fontWeight: '700',
-            letterSpacing: 1.2,
-            fill: CYBER_THEME.textPrimary
-        }, { x: 0, y: 13 });
-        retText.x = (cardW - 72 - retText.width) * 0.5;
-        returnBtn.addChild(retText);
-        returnBtn.on('pointertap', () => this.returnToSelect());
-        card.addChild(returnBtn);
+        // Bottom action buttons (Watch Replay + Return to Transit Terminal)
+        const footerTotalW = cardW - 72;
+        const btnY = cardH - 68;
+        const btnH = 42;
+
+        if (this.replay) {
+            const gap = 14;
+            const replayW = Math.round(footerTotalW * 0.44);
+            const returnW = footerTotalW - replayW - gap;
+
+            const replayBtn = new Container();
+            replayBtn.label = 'BTN_WATCH_REPLAY';
+            replayBtn.x = 36;
+            replayBtn.y = btnY;
+            replayBtn.eventMode = 'static';
+            replayBtn.cursor = 'pointer';
+            const replayBg = new Graphics();
+            replayBg.roundRect(0, 0, replayW, btnH, 10);
+            replayBg.fill({ color: CYBER_THEME.bonusGold, alpha: 0.16 });
+            replayBg.stroke({ width: 1.5, color: CYBER_THEME.bonusGold, alpha: 0.9 });
+            replayBtn.addChild(replayBg);
+            const replayText = G.graphics.createText('▶  WATCH REPLAY  [R]', {
+                fontFamily: CYBER_THEME.fontMono,
+                fontSize: 13,
+                fontWeight: '700',
+                letterSpacing: 1.2,
+                fill: CYBER_THEME.textGold
+            }, { x: 0, y: 13 });
+            replayText.x = (replayW - replayText.width) * 0.5;
+            replayBtn.addChild(replayText);
+            replayBtn.on('pointertap', () => this.watchReplay());
+            card.addChild(replayBtn);
+
+            const returnBtn = new Container();
+            returnBtn.label = 'BTN_RETURN_SELECT';
+            returnBtn.x = 36 + replayW + gap;
+            returnBtn.y = btnY;
+            returnBtn.eventMode = 'static';
+            returnBtn.cursor = 'pointer';
+            const retBg = new Graphics();
+            retBg.roundRect(0, 0, returnW, btnH, 10);
+            retBg.fill({ color: CYBER_THEME.railCyan, alpha: 0.18 });
+            retBg.stroke({ width: 1.4, color: CYBER_THEME.railCyan, alpha: 0.85 });
+            returnBtn.addChild(retBg);
+            const retText = G.graphics.createText('RETURN TO TERMINAL  [ESC / ENTER]', {
+                fontFamily: CYBER_THEME.fontMono,
+                fontSize: 13,
+                fontWeight: '700',
+                letterSpacing: 1.1,
+                fill: CYBER_THEME.textPrimary
+            }, { x: 0, y: 13 });
+            retText.x = (returnW - retText.width) * 0.5;
+            returnBtn.addChild(retText);
+            returnBtn.on('pointertap', () => this.returnToSelect());
+            card.addChild(returnBtn);
+        } else {
+            const returnBtn = new Container();
+            returnBtn.label = 'BTN_RETURN_SELECT';
+            returnBtn.x = 36;
+            returnBtn.y = btnY;
+            returnBtn.eventMode = 'static';
+            returnBtn.cursor = 'pointer';
+            const retBg = new Graphics();
+            retBg.roundRect(0, 0, footerTotalW, btnH, 10);
+            retBg.fill({ color: CYBER_THEME.railCyan, alpha: 0.18 });
+            retBg.stroke({ width: 1.4, color: CYBER_THEME.railCyan, alpha: 0.85 });
+            returnBtn.addChild(retBg);
+            const retText = G.graphics.createText('RETURN TO TRANSIT TERMINAL  [ESC / ENTER]', {
+                fontFamily: CYBER_THEME.fontMono,
+                fontSize: 13,
+                fontWeight: '700',
+                letterSpacing: 1.2,
+                fill: CYBER_THEME.textPrimary
+            }, { x: 0, y: 13 });
+            retText.x = (footerTotalW - retText.width) * 0.5;
+            returnBtn.addChild(retText);
+            returnBtn.on('pointertap', () => this.returnToSelect());
+            card.addChild(returnBtn);
+        }
 
         G.graphics.setPosition(card, (w: number, h: number) => ({
             x: 0.5 * (w - cardW),
             y: 0.5 * (h - cardH)
         }));
         this.stage.addChild(card);
+    }
+
+    private watchReplay() {
+        if (G.scene !== this || !this.replay) {
+            return;
+        }
+        G.audio.playSE('se/menu-click.mp3');
+        G.mode = 'play';
+        window.Debug?.log('score', 'Starting replay playback', {
+            musicId: this.replay.musicId,
+            events: this.replay.events.length
+        });
+        G.scene = new SceneGaming(this.replay.musicId, this.replay);
     }
 
     private returnToSelect() {
@@ -231,6 +312,10 @@ export default class SceneScore extends SceneBase {
     }
 
     update() {
+        if (this.replay && G.input.isPressed(G.input.R)) {
+            this.watchReplay();
+            return;
+        }
         if (G.input.isPressed(G.input.ESC) || G.input.isPressed(G.input.ENTER)) {
             this.returnToSelect();
         }

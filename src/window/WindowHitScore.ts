@@ -23,6 +23,7 @@ export default class WindowHitScore extends WindowBase {
             '100': 'GOOD',
             '200': 'GREAT',
             '300': 'PERFECT',
+            '300g': 'PERFECT+',
             bonus: 'BONUS!'
         };
         this.numberToColor = {
@@ -33,6 +34,7 @@ export default class WindowHitScore extends WindowBase {
             '100': '#38bdf8',
             '200': '#34d399',
             '300': '#67e8f9',
+            '300g': '#fde047',
             bonus: '#fde047'
         };
     }
@@ -43,7 +45,7 @@ export default class WindowHitScore extends WindowBase {
         const fill = this.numberToColor[key] || this.numberToColor[String(hitJudgement)] || CYBER_THEME.textPrimary;
         const sprite = G.graphics.createText(hitText, {
             fontFamily: CYBER_THEME.fontSans,
-            fontSize: key === '300' || key === 'bonus' ? 26 : 22,
+            fontSize: key === '300g' || key === '300' || key === 'bonus' ? 26 : 22,
             fontWeight: '800',
             letterSpacing: 2,
             fill
