@@ -18,10 +18,12 @@
   "license": "SATA",
   "packageManager": "pnpm@10.30.3",
   "dependencies": {
+    "@sentry/browser": "^11.29.0",
     "luxon": "^3.7.2",
     "pixi.js": "^8.24.0"
   },
   "devDependencies": {
+    "@sentry/bundler-plugins": "^11.29.0",
     "@types/luxon": "^3.7.6",
     "oxlint": "^1.99.0",
     "typescript": "^5.9.3",

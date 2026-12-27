@@ -1,7 +1,14 @@
+import * as Sentry from '@sentry/cloudflare';
+
 export interface Env {
     DB: D1Database;
     EDITOR_TOKEN?: string;
     ALLOWED_ORIGINS?: string;
+    SENTRY_DSN?: string;
+    SENTRY_ENVIRONMENT?: string;
+    SENTRY_RELEASE?: string;
+    SENTRY_TRACES_SAMPLE_RATE?: string;
+    CF_VERSION_METADATA?: WorkerVersionMetadata;
 }
 
 type BeatmapRow = {
@@ -34,7 +41,7 @@ function buildCorsHeaders(request: Request, env: Env): Record<string, string> {
     const allowed = getAllowedOrigins(env);
     const headers: Record<string, string> = {
         'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, sentry-trace, baggage',
         'Access-Control-Max-Age': '86400',
         'Vary': 'Origin'
     };
@@ -98,9 +105,21 @@ async function handleGetBeatmap(
     ).bind(songId).first<BeatmapRow>();
 
     if (!row) {
+        Sentry.metrics.count('api.beatmap.get', 1, {
+            attributes: {
+                song_id: songId,
+                result: 'not_found'
+            }
+        });
         return jsonResponse({ error: 'Beatmap not found in cloud storage', songId }, 404, cors);
     }
 
+    Sentry.metrics.count('api.beatmap.get', 1, {
+        attributes: {
+            song_id: songId,
+            result: 'hit'
+        }
+    });
     return jsonResponse({
         songId: row.song_id,
         timingPoints: JSON.parse(row.timing_points_json),
@@ -136,15 +155,24 @@ async function handlePutBeatmap(
     cors: Record<string, string>
 ): Promise<Response> {
     if (!env.EDITOR_TOKEN) {
+        Sentry.metrics.count('api.beatmap.save', 1, {
+            attributes: { song_id: songId, result: 'unconfigured', force: false }
+        });
         return jsonResponse({ error: 'EDITOR_TOKEN secret is not configured on Worker' }, 503, cors);
     }
     const providedToken = extractBearerToken(request);
     if (!providedToken || !(await verifyToken(providedToken, env.EDITOR_TOKEN))) {
+        Sentry.metrics.count('api.beatmap.save', 1, {
+            attributes: { song_id: songId, result: 'unauthorized', force: false }
+        });
         return jsonResponse({ error: 'Invalid or missing editor token' }, 401, cors);
     }
 
     const rawText = await request.text();
     if (rawText.length > MAX_BODY_BYTES) {
+        Sentry.metrics.count('api.beatmap.save', 1, {
+            attributes: { song_id: songId, result: 'payload_too_large', force: false }
+        });
         return jsonResponse({ error: 'Beatmap payload exceeds 1MB limit' }, 413, cors);
     }
 
@@ -152,10 +180,17 @@ async function handlePutBeatmap(
     try {
         body = JSON.parse(rawText) as SaveBeatmapBody;
     } catch {
+        Sentry.metrics.count('api.beatmap.save', 1, {
+            attributes: { song_id: songId, result: 'invalid_json', force: false }
+        });
         return jsonResponse({ error: 'Invalid JSON payload' }, 400, cors);
     }
 
+    const force = Boolean(body.force);
     if (!Array.isArray(body.timingPoints) || !Array.isArray(body.hitObjects)) {
+        Sentry.metrics.count('api.beatmap.save', 1, {
+            attributes: { song_id: songId, result: 'invalid_body', force }
+        });
         return jsonResponse({ error: 'timingPoints and hitObjects must both be arrays' }, 400, cors);
     }
 
@@ -165,11 +200,19 @@ async function handlePutBeatmap(
 
     const currentVersion = existing?.version ?? 0;
     if (
-        !body.force
+        !force
         && typeof body.expectedVersion === 'number'
         && existing
         && body.expectedVersion !== currentVersion
     ) {
+        Sentry.metrics.count('api.beatmap.save', 1, {
+            attributes: { song_id: songId, result: 'conflict', force }
+        });
+        Sentry.logger.warn('Beatmap save version conflict', {
+            song_id: songId,
+            expected_version: body.expectedVersion,
+            current_version: currentVersion
+        });
         return jsonResponse({
             error: 'Version conflict: a newer beatmap exists in cloud storage',
             currentVersion,
@@ -198,6 +241,20 @@ async function handlePutBeatmap(
         ).bind(songId, nextVersion, timingPointsJson, hitObjectsJson, now)
     ]);
 
+    Sentry.metrics.count('api.beatmap.save', 1, {
+        attributes: { song_id: songId, result: 'saved', force }
+    });
+    Sentry.metrics.distribution('api.beatmap.payload_size', rawText.length, {
+        unit: 'byte',
+        attributes: { song_id: songId }
+    });
+    Sentry.logger.info('Beatmap saved to D1', {
+        song_id: songId,
+        version: nextVersion,
+        payload_bytes: rawText.length,
+        force
+    });
+
     return jsonResponse({
         ok: true,
         songId,
@@ -206,43 +263,64 @@ async function handlePutBeatmap(
     }, 200, cors);
 }
 
-export default {
-    async fetch(request: Request, env: Env): Promise<Response> {
-        const cors = buildCorsHeaders(request, env);
-        if (request.method === 'OPTIONS') {
-            return new Response(null, { status: 204, headers: cors });
-        }
+export default Sentry.withSentry(
+    (env: Env) => {
+        const environment = env.SENTRY_ENVIRONMENT?.trim() || 'production';
+        const parsedRate = Number(env.SENTRY_TRACES_SAMPLE_RATE);
+        const tracesSampleRate = Number.isFinite(parsedRate)
+            ? parsedRate
+            : (environment === 'development' ? 1.0 : 0.1);
 
-        const url = new URL(request.url);
-        const path = url.pathname.replace(/\/+$/, '');
-
-        if (request.method === 'GET' && path === '/api/health') {
-            return jsonResponse({ ok: true, service: 'parallel-rails-api' }, 200, cors);
-        }
-
-        const revisionsMatch = path.match(/^\/api\/beatmaps\/([^/]+)\/revisions$/);
-        if (revisionsMatch && request.method === 'GET') {
-            const songId = parseSongId(revisionsMatch[1]);
-            if (!songId) {
-                return jsonResponse({ error: 'Invalid songId' }, 400, cors);
+        return {
+            dsn: env.SENTRY_DSN?.trim() || undefined,
+            environment,
+            release: env.SENTRY_RELEASE?.trim() || env.CF_VERSION_METADATA?.id,
+            tracesSampleRate,
+            integrations: [
+                Sentry.consoleLoggingIntegration({
+                    levels: ['warn', 'error']
+                })
+            ]
+        };
+    },
+    {
+        async fetch(request: Request, env: Env): Promise<Response> {
+            const cors = buildCorsHeaders(request, env);
+            if (request.method === 'OPTIONS') {
+                return new Response(null, { status: 204, headers: cors });
             }
-            return handleGetRevisions(songId, env, cors);
-        }
 
-        const beatmapMatch = path.match(/^\/api\/beatmaps\/([^/]+)$/);
-        if (beatmapMatch) {
-            const songId = parseSongId(beatmapMatch[1]);
-            if (!songId) {
-                return jsonResponse({ error: 'Invalid songId' }, 400, cors);
-            }
-            if (request.method === 'GET') {
-                return handleGetBeatmap(songId, env, cors);
-            }
-            if (request.method === 'PUT') {
-                return handlePutBeatmap(songId, request, env, cors);
-            }
-        }
+            const url = new URL(request.url);
+            const path = url.pathname.replace(/\/+$/, '');
 
-        return jsonResponse({ error: 'Not found' }, 404, cors);
+            if (request.method === 'GET' && path === '/api/health') {
+                return jsonResponse({ ok: true, service: 'parallel-rails-api' }, 200, cors);
+            }
+
+            const revisionsMatch = path.match(/^\/api\/beatmaps\/([^/]+)\/revisions$/);
+            if (revisionsMatch && request.method === 'GET') {
+                const songId = parseSongId(revisionsMatch[1]);
+                if (!songId) {
+                    return jsonResponse({ error: 'Invalid songId' }, 400, cors);
+                }
+                return handleGetRevisions(songId, env, cors);
+            }
+
+            const beatmapMatch = path.match(/^\/api\/beatmaps\/([^/]+)$/);
+            if (beatmapMatch) {
+                const songId = parseSongId(beatmapMatch[1]);
+                if (!songId) {
+                    return jsonResponse({ error: 'Invalid songId' }, 400, cors);
+                }
+                if (request.method === 'GET') {
+                    return handleGetBeatmap(songId, env, cors);
+                }
+                if (request.method === 'PUT') {
+                    return handlePutBeatmap(songId, request, env, cors);
+                }
+            }
+
+            return jsonResponse({ error: 'Not found' }, 404, cors);
+        }
     }
-};
+);

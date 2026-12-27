@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -41,6 +43,11 @@ jobs:
         run: pnpm typecheck
 
       - name: Build
+        env:
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN || 'https://eef9642b956e2ef143a6f8badd7f4618@o4512674314059776.ingest.us.sentry.io/4512674331754496' }}
+          VITE_SENTRY_ENVIRONMENT: production
+          VITE_SENTRY_RELEASE: parallel-rails@${{ github.sha }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         run: pnpm build
 
       - name: Setup Pages

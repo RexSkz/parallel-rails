@@ -24,11 +24,14 @@ pnpm exec wrangler d1 create parallel-rails-db
 pnpm run db:migrate:remote
 ```
 
-4. 部署 Worker（Cloudflare 会自动为 `parallel-rails-api.rexskz.info` 配置自定义域名与 HTTPS 证书）：
+4. 部署 Worker（Cloudflare 会自动为 `parallel-rails-api.rexskz.info` 配置自定义域名与 HTTPS 证书，同时构建并上传 Source Maps 到 Sentry）：
 
 ```bash
+# 如未通过 `sentry auth login` 登录，需先设置 SENTRY_AUTH_TOKEN 环境变量
 pnpm run deploy
 ```
+
+> 如需跳过 Sentry Source Maps 上传仅部署 Worker，可执行 `pnpm run deploy:wrangler`。
 
 5. **配置写接口口令（Secret）**（首次需在部署 Worker 后执行）：
 

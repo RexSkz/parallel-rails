@@ -1,3 +1,7 @@
+import { initSentry } from './Sentry';
+
+initSentry();
+
 import './style.css';
 import ParallelRails from './Main';
 

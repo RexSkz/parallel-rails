@@ -4,6 +4,7 @@
  */
 
 import { autoDetectRenderer } from 'pixi.js';
+import { Sentry } from './Sentry';
 import G from './Global';
 import SceneTitle from './scene/SceneTitle';
 import MobileKeypad from './MobileKeypad';
@@ -31,6 +32,7 @@ class ParallelRails {
         try {
             G.scene = new SceneTitle();
         } catch (e) {
+            Sentry.captureException(e);
             console.error(e); // eslint-disable-line no-console
             alert('Script error, open console to get more info.');
         }

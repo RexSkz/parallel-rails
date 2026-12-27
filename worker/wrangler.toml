@@ -1,6 +1,8 @@
 name = "parallel-rails-api"
 main = "src/index.ts"
 compatibility_date = "2026-04-01"
+compatibility_flags = ["nodejs_compat"]
+upload_source_maps = true
 workers_dev = true
 preview_urls = false
 
@@ -8,8 +10,14 @@ routes = [
   { pattern = "parallel-rails-api.rexskz.info", custom_domain = true }
 ]
 
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
 [vars]
 ALLOWED_ORIGINS = "https://parallel-rails.rexskz.info,https://rexskz.github.io,http://127.0.0.1:3000,http://localhost:3000"
+SENTRY_DSN = "https://ba7e1dbcf7255cf45f0453c8eb44df36@o4512674314059776.ingest.us.sentry.io/4512674331885568"
+SENTRY_ENVIRONMENT = "production"
+SENTRY_TRACES_SAMPLE_RATE = "0.1"
 
 [[d1_databases]]
 binding = "DB"
