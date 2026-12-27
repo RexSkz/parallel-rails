@@ -20,6 +20,16 @@ import { getHitObjectEndTime1000, sanitizeBeatmapData } from '../gameplay/Beatma
 import { judgeHit, judgeSliderTail } from '../gameplay/GameHitJudge';
 import { applyScore, createScoreState } from '../gameplay/GameScoreTracker';
 
+type PauseButtonEntry = {
+    container: Container;
+    bg: Graphics;
+    chevron: Text;
+    label: Text;
+    hint: Text;
+    accentColor: number;
+    action: 'continue' | 'retry' | 'select';
+};
+
 export default class SceneGaming extends SceneBase {
     static readonly sceneName = 'SceneGaming';
     musicId: number;
@@ -45,6 +55,14 @@ export default class SceneGaming extends SceneBase {
     timingCursor: TickCursor | null;
     activeSliderIndex: number | null;
     unsubscribeBrightness: (() => void) | null;
+    paused: boolean;
+    pausedAtTime: number;
+    pauseSelectedIndex: number;
+    pauseOverlay!: Container;
+    pausePanel!: Container;
+    pauseStatsText!: Text;
+    pauseButtons: PauseButtonEntry[];
+    skipDelayedAudioStop: boolean;
 
     constructor(musicId: number) {
         super();
@@ -71,10 +89,18 @@ export default class SceneGaming extends SceneBase {
         this.activeSliderIndex = null;
         this.comboPopScale = 1;
         this.unsubscribeBrightness = null;
+        this.paused = false;
+        this.pausedAtTime = 0;
+        this.pauseSelectedIndex = 0;
+        this.pauseButtons = [];
+        this.skipDelayedAudioStop = false;
         this.resourceToLoad = {
             audio: [
                 'se/hit-00.mp3',
                 'se/hit-01.mp3',
+                'se/menu-cursor.mp3',
+                'se/menu-click.mp3',
+                'se/menu-back.mp3',
                 this.audioUrl
             ],
             graphics: [
@@ -151,6 +177,7 @@ export default class SceneGaming extends SceneBase {
 
         // Cyber Transit top HUD (song pill, score, accuracy, combo)
         this.buildGameplayHud();
+        this.buildPauseOverlay();
 
         // Make sure all hit objects' start position greater than 2000
         const firstHitObject = this.data.hitObjects[0] || null;
@@ -242,6 +269,285 @@ export default class SceneGaming extends SceneBase {
         this.stage.addChild(this.comboText);
     }
 
+    private buildPauseOverlay() {
+        this.pauseOverlay = new Container();
+        this.pauseOverlay.label = 'PAUSE_OVERLAY';
+        this.pauseOverlay.visible = false;
+
+        // Fullscreen dark frosted scrim that intercepts clicks behind the modal
+        const scrim = G.graphics.createRect({
+            top: 0,
+            left: 0,
+            width: 9999,
+            height: 9999,
+            background: CYBER_THEME.bgDeep,
+            opacity: 0.74
+        });
+        scrim.eventMode = 'static';
+        this.pauseOverlay.addChild(scrim);
+
+        const panelW = 368;
+        const panelH = 356;
+        this.pausePanel = new Container();
+        this.pausePanel.label = 'PAUSE_PANEL';
+
+        const panelBg = new Graphics();
+        panelBg.roundRect(0, 0, panelW, panelH, 16);
+        panelBg.fill({ color: CYBER_THEME.panelBg, alpha: 0.94 });
+        panelBg.stroke({ width: 1.5, color: CYBER_THEME.panelBorder, alpha: 0.52 });
+        // Top luminous accent bar
+        panelBg.roundRect(24, 0, panelW - 48, 3, 2);
+        panelBg.fill({ color: CYBER_THEME.railCyan, alpha: 0.9 });
+        this.pausePanel.addChild(panelBg);
+
+        const titleText = G.graphics.createText('PAUSED', {
+            fontFamily: CYBER_THEME.fontMono,
+            fontSize: 28,
+            fontWeight: '700',
+            letterSpacing: 4,
+            fill: CYBER_THEME.textPrimary
+        }, { x: panelW * 0.5, y: 28 });
+        titleText.anchor.set(0.5, 0);
+        this.pausePanel.addChild(titleText);
+
+        const songLabel = G.graphics.createText(`${this.music.artist} - ${this.music.name}`, {
+            fontFamily: CYBER_THEME.fontSans,
+            fontSize: 13,
+            fontWeight: '600',
+            fill: CYBER_THEME.textCyan
+        }, { x: panelW * 0.5, y: 66 });
+        songLabel.anchor.set(0.5, 0);
+        this.pausePanel.addChild(songLabel);
+
+        this.pauseStatsText = G.graphics.createText('', {
+            fontFamily: CYBER_THEME.fontMono,
+            fontSize: 11,
+            letterSpacing: 0.8,
+            fill: CYBER_THEME.textMuted
+        }, { x: panelW * 0.5, y: 88 });
+        this.pauseStatsText.anchor.set(0.5, 0);
+        this.pausePanel.addChild(this.pauseStatsText);
+
+        const divider = new Graphics();
+        divider.moveTo(28, 114).lineTo(panelW - 28, 114);
+        divider.stroke({ width: 1, color: CYBER_THEME.panelBorderMuted, alpha: 0.7 });
+        this.pausePanel.addChild(divider);
+
+        const buttonSpecs: Array<{
+            action: 'continue' | 'retry' | 'select';
+            label: string;
+            hint: string;
+            accentColor: number;
+        }> = [
+            { action: 'continue', label: 'Continue', hint: 'ESC', accentColor: CYBER_THEME.emerald },
+            { action: 'retry', label: 'Retry', hint: 'RESTART', accentColor: CYBER_THEME.amber },
+            { action: 'select', label: 'Song select', hint: 'EXIT', accentColor: CYBER_THEME.danger }
+        ];
+
+        const btnW = panelW - 56;
+        const btnH = 52;
+        const btnGap = 14;
+        const startY = 132;
+
+        this.pauseButtons = [];
+        buttonSpecs.forEach((spec, idx) => {
+            const btnContainer = new Container();
+            btnContainer.x = 28;
+            btnContainer.y = startY + idx * (btnH + btnGap);
+            btnContainer.eventMode = 'static';
+            btnContainer.cursor = 'pointer';
+
+            const bg = new Graphics();
+            btnContainer.addChild(bg);
+
+            const chevron = G.graphics.createText('▸', {
+                fontFamily: CYBER_THEME.fontMono,
+                fontSize: 16,
+                fontWeight: '700',
+                fill: CYBER_THEME.textPrimary
+            }, { x: 18, y: btnH * 0.5 });
+            chevron.anchor.set(0, 0.5);
+            btnContainer.addChild(chevron);
+
+            const label = G.graphics.createText(spec.label, {
+                fontFamily: CYBER_THEME.fontSans,
+                fontSize: 17,
+                fontWeight: '600',
+                fill: CYBER_THEME.textPrimary
+            }, { x: 40, y: btnH * 0.5 });
+            label.anchor.set(0, 0.5);
+            btnContainer.addChild(label);
+
+            const hint = G.graphics.createText(spec.hint, {
+                fontFamily: CYBER_THEME.fontMono,
+                fontSize: 11,
+                fontWeight: '600',
+                letterSpacing: 1,
+                fill: CYBER_THEME.textMuted
+            }, { x: btnW - 18, y: btnH * 0.5 });
+            hint.anchor.set(1, 0.5);
+            btnContainer.addChild(hint);
+
+            btnContainer.on('pointerover', () => {
+                if (this.paused && this.pauseSelectedIndex !== idx) {
+                    this.pauseSelectedIndex = idx;
+                    G.audio.playSE('se/menu-cursor.mp3');
+                    this.refreshPauseButtons();
+                }
+            });
+            btnContainer.on('pointertap', () => {
+                if (this.paused) {
+                    this.pauseSelectedIndex = idx;
+                    this.activatePauseOption(idx);
+                }
+            });
+
+            this.pausePanel.addChild(btnContainer);
+            this.pauseButtons.push({
+                container: btnContainer,
+                bg,
+                chevron,
+                label,
+                hint,
+                accentColor: spec.accentColor,
+                action: spec.action
+            });
+        });
+
+        const footerHint = G.graphics.createText('ESC Resume   ·   ↑↓ Select   ·   ENTER Confirm', {
+            fontFamily: CYBER_THEME.fontMono,
+            fontSize: 11,
+            fill: CYBER_THEME.textMuted
+        }, { x: panelW * 0.5, y: panelH - 22 });
+        footerHint.anchor.set(0.5, 0.5);
+        this.pausePanel.addChild(footerHint);
+
+        G.graphics.setPosition(this.pausePanel, (w: number, h: number) => ({
+            x: Math.round((w - panelW) * 0.5),
+            y: Math.round((h - panelH) * 0.5)
+        }));
+
+        this.pauseOverlay.addChild(this.pausePanel);
+        this.stage.addChild(this.pauseOverlay);
+        this.refreshPauseButtons();
+    }
+
+    private refreshPauseButtons() {
+        const btnW = 368 - 56;
+        const btnH = 52;
+        this.pauseButtons.forEach((btn, idx) => {
+            const selected = idx === this.pauseSelectedIndex;
+            btn.bg.clear();
+            btn.bg.roundRect(0, 0, btnW, btnH, 10);
+            btn.bg.fill({
+                color: selected ? btn.accentColor : CYBER_THEME.panelBgAlt,
+                alpha: selected ? 0.18 : 0.72
+            });
+            btn.bg.stroke({
+                width: selected ? 2 : 1,
+                color: selected ? btn.accentColor : CYBER_THEME.panelBorderMuted,
+                alpha: selected ? 0.95 : 0.55
+            });
+            if (selected) {
+                btn.bg.roundRect(0, 8, 4, btnH - 16, 2);
+                btn.bg.fill({ color: btn.accentColor, alpha: 0.98 });
+            }
+            btn.chevron.visible = selected;
+            btn.chevron.style.fill = `#${btn.accentColor.toString(16).padStart(6, '0')}`;
+            btn.label.style.fill = selected ? CYBER_THEME.textPrimary : CYBER_THEME.textSecondary;
+            btn.hint.style.fill = selected ? CYBER_THEME.textPrimary : CYBER_THEME.textMuted;
+        });
+    }
+
+    private enterPause() {
+        if (this.paused) {
+            return;
+        }
+        this.paused = true;
+        this.pauseSelectedIndex = 0;
+        if (this.countDownTime === null) {
+            if (this.audio?.playing) {
+                this.pausedAtTime = G.audio.getCurrentPlayTime(this.audio);
+                this.audio.pause();
+            } else {
+                this.pausedAtTime = this.data.currentTime;
+            }
+        }
+        this.pauseStatsText.text = `SCORE ${this.scoreText.text}   ·   ACC ${this.accuracyText.text}   ·   MAX COMBO ${this.scoreState.maxCombo}`;
+        this.pauseOverlay.visible = true;
+        this.refreshPauseButtons();
+        G.audio.playSE('se/menu-back.mp3');
+        G.mobileKeypad?.sync();
+        window.Debug?.log('gameplay', 'Paused gameplay', { musicId: this.musicId, pausedAtTime: this.pausedAtTime });
+    }
+
+    private resumeFromPause() {
+        if (!this.paused) {
+            return;
+        }
+        this.paused = false;
+        this.pauseOverlay.visible = false;
+        G.audio.playSE('se/menu-click.mp3');
+        if (this.countDownTime === null && this.audio) {
+            this.audio.playFrom(this.pausedAtTime);
+            this.audio.fadeIn(0);
+        }
+        G.mobileKeypad?.sync();
+        window.Debug?.log('gameplay', 'Resumed gameplay', { musicId: this.musicId, resumedAtTime: this.pausedAtTime });
+    }
+
+    private activatePauseOption(index: number) {
+        const entry = this.pauseButtons[index];
+        if (!entry) {
+            return;
+        }
+        if (entry.action === 'continue') {
+            this.resumeFromPause();
+            return;
+        }
+        if (entry.action === 'retry') {
+            G.audio.playSE('se/menu-click.mp3');
+            this.skipDelayedAudioStop = true;
+            this.paused = false;
+            if (this.audio) {
+                this.audio.pause();
+            }
+            window.Debug?.log('gameplay', 'Retry song from pause menu', { musicId: this.musicId });
+            G.scene = new SceneGaming(this.musicId);
+            return;
+        }
+        G.audio.playSE('se/menu-back.mp3');
+        this.skipDelayedAudioStop = true;
+        this.paused = false;
+        if (this.audio) {
+            this.audio.pause();
+        }
+        window.Debug?.log('gameplay', 'Return to song select from pause menu', { musicId: this.musicId });
+        G.scene = new SceneMusicSelect();
+    }
+
+    private updatePauseMenu() {
+        if (G.input.isPressed(G.input.ESC)) {
+            this.resumeFromPause();
+            return;
+        }
+        if (G.input.isPressed(G.input.UP)) {
+            this.pauseSelectedIndex = (this.pauseSelectedIndex + this.pauseButtons.length - 1) % this.pauseButtons.length;
+            G.audio.playSE('se/menu-cursor.mp3');
+            this.refreshPauseButtons();
+            return;
+        }
+        if (G.input.isPressed(G.input.DOWN)) {
+            this.pauseSelectedIndex = (this.pauseSelectedIndex + 1) % this.pauseButtons.length;
+            G.audio.playSE('se/menu-cursor.mp3');
+            this.refreshPauseButtons();
+            return;
+        }
+        if (G.input.isPressed(G.input.ENTER) || G.input.isPressed(G.input.SPACE)) {
+            this.activatePauseOption(this.pauseSelectedIndex);
+        }
+    }
+
     private updateHudReadout(isKiai: boolean) {
         this.scoreText.text = this.scoreState.currentScore.toString().padStart(7, '0');
 
@@ -286,10 +592,13 @@ export default class SceneGaming extends SceneBase {
     }
 
     update() {
+        if (this.paused) {
+            this.updatePauseMenu();
+            return;
+        }
         if (G.input.isPressed(G.input.ESC)) {
-            G.audio.playSE('se/menu-back.mp3');
-            window.Debug?.log('gameplay', 'Exit gameplay scene via ESC', { musicId: this.musicId });
-            G.scene = new SceneMusicSelect();
+            this.enterPause();
+            return;
         }
         let time = 0;
         if (this.countDownTime === null) {
@@ -494,8 +803,12 @@ export default class SceneGaming extends SceneBase {
         this.unsubscribeBrightness?.();
         this.unsubscribeBrightness = null;
         if (this.audio) {
-            this.audio.fadeOut(0.5);
-            setTimeout(() => this.audio.pause(), 500);
+            if (this.skipDelayedAudioStop || this.paused) {
+                this.audio.pause();
+            } else {
+                this.audio.fadeOut(0.5);
+                setTimeout(() => this.audio.pause(), 500);
+            }
         }
     }
 

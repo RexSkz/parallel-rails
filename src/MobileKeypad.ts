@@ -321,11 +321,15 @@ export default class MobileKeypad {
             return true;
         }
         const scene = G.scene as {
+            paused?: boolean;
             helpWindow?: { stage?: { visible?: boolean } };
             tpWindow?: HTMLDivElement;
         } | null;
         if (!scene) {
             return false;
+        }
+        if (scene.paused) {
+            return true;
         }
         if (scene.helpWindow?.stage?.visible) {
             return true;

@@ -28,3 +28,13 @@ export function shouldShowEditorGhost(positionX: number): boolean {
 export function calculateEditorGhostProgress(bpm1000: number, positionX: number): number {
     return (JUDGEMENT_LINE_LEFT - positionX) / Math.max(1, bpm1000 || 0) * 1e3;
 }
+
+/**
+ * Dramatic, silky quartic ease-out for rail switches.
+ * Derivative, curvature, and jerk all reach 0 at progress = 1 so the switch
+ * settles gently and visibly tangent to the destination rail with no abrupt halt.
+ */
+export function easeOutRailSwitch(progress: number): number {
+    const clamped = Math.min(Math.max(progress, 0), 1);
+    return 1 - Math.pow(1 - clamped, 4);
+}

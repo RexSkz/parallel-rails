@@ -12,6 +12,7 @@ import type { KiaiVisualState } from './WindowKiaiVfx';
 import {
     calculateEditorGhostProgress,
     calculateHitObjectX,
+    easeOutRailSwitch,
     findBpmAtTime,
     findTimingPointIndex,
     shouldShowEditorGhost
@@ -419,7 +420,7 @@ export default class WindowHitObject extends WindowBase {
         }
         const { duration1000, fromRail, startTime1000, toRail } = this.railSwitchState;
         const progress = Math.min(Math.max((time1000 - startTime1000) / duration1000, 0), 1);
-        return G.animation.EASE_OUT_QUAD(fromRail, toRail, progress);
+        return fromRail + (toRail - fromRail) * easeOutRailSwitch(progress);
     }
 
     getRailY(railIndex: number, height: number): number {
@@ -783,38 +784,119 @@ export default class WindowHitObject extends WindowBase {
     }
 
     updateBonusDurationGuide(_index: number, obj: HitObject, sprite: HitObjectSprite, guide: BonusDurationGuide, time1000: number) {
-        if (obj.type !== 2 || !sprite.visible || (!this.isEditMode && sprite.hitDone)) {
+        if (obj.type !== 2) {
             guide.line.visible = false;
             guide.startAnchor.visible = false;
             guide.endAnchor.visible = false;
             return;
         }
         const duration1000 = Math.max(1, obj.duration1000 || 1000);
+        const startX = calculateHitObjectX(sprite.bpm1000, obj.pos1000, time1000);
         const targetX = calculateHitObjectX(sprite.bpm1000, obj.pos1000 + duration1000, time1000);
+        const viewW = window.innerWidth;
+        const viewH = window.innerHeight;
+
+        // Cull curves completely outside horizontal viewport or long after switch finishes in gameplay
+        const postSwitchFade = !this.isEditMode && targetX < JUDGEMENT_LINE_LEFT
+            ? Math.max(0, 1 - (JUDGEMENT_LINE_LEFT - targetX) / 140)
+            : 1;
+        if (targetX < -60 || startX > viewW + 60 || postSwitchFade <= 0.01) {
+            guide.line.visible = false;
+            guide.startAnchor.visible = false;
+            guide.endAnchor.visible = false;
+            return;
+        }
+
         const renderedRailIndex = this.getRenderedRailIndex(time1000);
-        const targetRailY = this.getRailY(sprite.railIndex + (obj.delta || 0) - renderedRailIndex, window.innerHeight);
+        const startY = this.getRailY(sprite.railIndex - renderedRailIndex, viewH);
+        const targetRailY = this.getRailY(sprite.railIndex + (obj.delta || 0) - renderedRailIndex, viewH);
+        const dx = targetX - startX;
+        const dy = targetRailY - startY;
+
+        // Sample the exact rail-switch easing curve so the judgement ring center (JUDGEMENT_LINE_LEFT, 0.5 * H)
+        // lies mathematically on the curve at every moment during [pos1000, pos1000 + duration1000].
+        const approxLen = Math.abs(dx) + Math.abs(dy);
+        const steps = Math.min(220, Math.max(48, Math.ceil(approxLen / 10)));
+        const ptsX: number[] = [];
+        const ptsY: number[] = [];
+        for (let i = 0; i <= steps; i++) {
+            const u = i / steps;
+            ptsX.push(startX + dx * u);
+            ptsY.push(startY + dy * easeOutRailSwitch(u));
+        }
+
         const dash = 12;
         const gap = 8;
-        const dx = targetX - sprite.x;
-        const dy = targetRailY - sprite.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-        const segments = Math.max(1, Math.floor(distance / (dash + gap)));
-        const baseAlpha = (this.isEditMode ? 0.85 : 0.62) * sprite.alpha;
+        const cycle = dash + gap;
+        const baseAlpha = (this.isEditMode ? 0.88 : 0.78) * postSwitchFade;
+        const pad = 48;
+
         guide.line.clear();
-        for (let segment = 0; segment < segments; segment++) {
-            const startT = segment / segments;
-            const endT = Math.min(1, startT + dash / Math.max(distance, 1));
-            guide.line.moveTo(sprite.x + dx * startT, sprite.y + dy * startT);
-            guide.line.lineTo(sprite.x + dx * endT, sprite.y + dy * endT);
+
+        // Subtle continuous luminous underlay so the tangent landing reads effortlessly
+        let glowDrawing = false;
+        for (let i = 0; i < ptsX.length; i++) {
+            const px = ptsX[i];
+            const py = ptsY[i];
+            const inView = px >= -pad && px <= viewW + pad && py >= -pad && py <= viewH + pad;
+            if (inView) {
+                if (!glowDrawing) {
+                    guide.line.moveTo(px, py);
+                    glowDrawing = true;
+                } else {
+                    guide.line.lineTo(px, py);
+                }
+            } else {
+                glowDrawing = false;
+            }
         }
-        guide.line.stroke({ width: 2.2, color: CYBER_THEME.bonusGold, alpha: baseAlpha });
+        guide.line.stroke({ width: 5, color: CYBER_THEME.bonusGold, alpha: baseAlpha * 0.14 });
+
+        // True arc-length dashed curve anchored at u = 0 so dashes never shimmer while scrolling
+        let distAcc = 0;
+        for (let i = 0; i < ptsX.length - 1; i++) {
+            const x0 = ptsX[i];
+            const y0 = ptsY[i];
+            const x1 = ptsX[i + 1];
+            const y1 = ptsY[i + 1];
+            const segLen = Math.hypot(x1 - x0, y1 - y0);
+            if (segLen < 0.001) {
+                continue;
+            }
+            const segVisible = Math.max(x0, x1) >= -pad && Math.min(x0, x1) <= viewW + pad
+                && Math.max(y0, y1) >= -pad && Math.min(y0, y1) <= viewH + pad;
+
+            if (segVisible) {
+                let localPos = 0;
+                while (localPos < segLen) {
+                    const phase = (distAcc + localPos) % cycle;
+                    if (phase < dash) {
+                        const drawLen = Math.min(dash - phase, segLen - localPos);
+                        const t0 = localPos / segLen;
+                        const t1 = (localPos + drawLen) / segLen;
+                        guide.line.moveTo(x0 + (x1 - x0) * t0, y0 + (y1 - y0) * t0);
+                        guide.line.lineTo(x0 + (x1 - x0) * t1, y0 + (y1 - y0) * t1);
+                        localPos += drawLen;
+                    } else {
+                        localPos += Math.min(cycle - phase, segLen - localPos);
+                    }
+                }
+            }
+            distAcc += segLen;
+        }
+        guide.line.stroke({ width: 2.4, color: CYBER_THEME.bonusGold, alpha: baseAlpha });
         guide.line.visible = true;
+
         guide.startAnchor.clear();
-        guide.startAnchor.circle(sprite.x, sprite.y, 4).fill({ color: CYBER_THEME.bonusGold, alpha: baseAlpha });
-        guide.startAnchor.visible = this.isEditMode;
+        guide.startAnchor.circle(startX, startY, 4).fill({ color: CYBER_THEME.bonusGold, alpha: baseAlpha });
+        guide.startAnchor.visible = this.isEditMode && startX >= -pad && startX <= viewW + pad;
+
         guide.endAnchor.clear();
-        guide.endAnchor.circle(targetX, targetRailY, this.isEditMode ? 4.5 : 5).fill({ color: CYBER_THEME.bonusGoldBright, alpha: baseAlpha });
-        guide.endAnchor.visible = true;
+        guide.endAnchor.circle(targetX, targetRailY, this.isEditMode ? 4.5 : 5).fill({
+            color: CYBER_THEME.bonusGoldBright,
+            alpha: baseAlpha
+        });
+        guide.endAnchor.visible = targetX >= -pad && targetX <= viewW + pad;
     }
 
     refreshRailIndices() {
