@@ -96,7 +96,6 @@ export default class WindowKiaiVfx extends WindowBase {
     private lastKiaiTpKey: string | null;
     private lastTime1000: number;
     private lastBeatNumber: number;
-    private lastHalfBeatNumber: number;
     private hitEnergy: number;
     private shockwaves: Shockwave[];
     private streaks: RailStreak[];
@@ -155,7 +154,6 @@ export default class WindowKiaiVfx extends WindowBase {
         this.lastKiaiTpKey = null;
         this.lastTime1000 = -Infinity;
         this.lastBeatNumber = Number.MIN_SAFE_INTEGER;
-        this.lastHalfBeatNumber = Number.MIN_SAFE_INTEGER;
         this.hitEnergy = 0;
         this.shockwaves = [];
         this.streaks = [];
@@ -270,14 +268,10 @@ export default class WindowKiaiVfx extends WindowBase {
             const beatInMeasure = ((beatNumber % metronome) + metronome) % metronome;
             downbeatPulse = beatInMeasure === 0 ? beatPulse : 0;
 
-            const halfBeatNumber = Math.floor(beatFloat * 2);
             if (isKiai && beatNumber !== this.lastBeatNumber && time1000 >= 0) {
-                this.onKiaiBeat(w, activeRailY, beatInMeasure === 0);
-            } else if (isKiai && halfBeatNumber !== this.lastHalfBeatNumber && (halfBeatNumber & 1) === 1 && time1000 >= 0) {
-                this.spawnParallelRailStreaks(w, 2, false);
+                this.onKiaiBeat(w, activeRailY, beatInMeasure);
             }
             this.lastBeatNumber = beatNumber;
-            this.lastHalfBeatNumber = halfBeatNumber;
         }
 
         this.hitEnergy *= 0.88;
@@ -368,8 +362,8 @@ export default class WindowKiaiVfx extends WindowBase {
             }
         }
 
-        // Launch an immediate opening salvo of high-speed light streaks along parallel rails
-        this.spawnParallelRailStreaks(w, 8, true);
+        // Launch 2 vivid opening light streaks along parallel rails when Kiai starts
+        this.spawnParallelRailStreaks(w, 2, true);
     }
 
     private drawCornerMist() {
@@ -461,23 +455,27 @@ export default class WindowKiaiVfx extends WindowBase {
             candidateRails[j] = tmp;
         }
         for (let i = 0; i < count; i++) {
+            if (this.streaks.length >= 8) {
+                break;
+            }
             const railOffset = candidateRails[i % candidateRails.length];
             const fromLeft = Math.random() < 0.5;
-            const useGold = (emphasizeGold && i % 2 === 0) || (!emphasizeGold && Math.random() < 0.24);
-            const distanceFade = Math.max(0.62, 1 - (Math.abs(railOffset) - 1) * 0.11);
+            const useGold = (emphasizeGold && i === 0) || (!emphasizeGold && Math.random() < 0.35);
+            const distanceFade = Math.max(0.72, 1 - (Math.abs(railOffset) - 1) * 0.08);
             this.streaks.push({
-                x: fromLeft ? -40 - Math.random() * 140 : w + 40 + Math.random() * 140,
+                x: fromLeft ? -40 - Math.random() * 100 : w + 40 + Math.random() * 100,
                 railOffset,
-                speed: 22 + Math.random() * 18,
-                length: 165 + Math.random() * 185,
-                alpha: (0.72 + Math.random() * 0.22) * distanceFade * (emphasizeGold ? 1.08 : 0.96),
-                color: useGold ? CYBER_THEME.kiaiGold : (i % 3 === 0 ? 0x7dd3fc : CYBER_THEME.railCyan),
+                speed: 20 + Math.random() * 14,
+                length: 210 + Math.random() * 190,
+                alpha: Math.min(1, (0.88 + Math.random() * 0.12) * distanceFade),
+                color: useGold ? CYBER_THEME.kiaiGold : CYBER_THEME.railCyan,
                 direction: fromLeft ? 1 : -1
             });
         }
     }
 
-    private onKiaiBeat(w: number, activeRailY: number, isDownbeat: boolean) {
+    private onKiaiBeat(w: number, activeRailY: number, beatInMeasure: number) {
+        const isDownbeat = beatInMeasure === 0;
         // Harmonic shockwave on judgement target
         this.shockwaves.push({
             x: JUDGEMENT_LINE_LEFT,
@@ -489,8 +487,12 @@ export default class WindowKiaiVfx extends WindowBase {
             lineWidth: isDownbeat ? 2.5 : 1.5
         });
 
-        // High-speed neon light streaks racing along non-zero parallel rails
-        this.spawnParallelRailStreaks(w, isDownbeat ? 6 : 4, isDownbeat);
+        // Subtle, tasteful cadence: ~1-2 bold light streaks per measure on non-zero parallel rails
+        if (isDownbeat) {
+            this.spawnParallelRailStreaks(w, Math.random() < 0.35 ? 2 : 1, true);
+        } else if (beatInMeasure === 2 && Math.random() < 0.55) {
+            this.spawnParallelRailStreaks(w, 1, false);
+        }
     }
 
     private drawEdgeAura(w: number, h: number, beatPulse: number, downbeatPulse: number) {
@@ -535,41 +537,48 @@ export default class WindowKiaiVfx extends WindowBase {
 
     private drawRailStreaks(w: number, activeRailY: number) {
         this.streaksGraphics.clear();
+        if (this.streaks.length === 0) {
+            return;
+        }
+        if (this.intensity <= 0.01) {
+            this.streaks.length = 0;
+            return;
+        }
         for (let i = this.streaks.length - 1; i >= 0; i--) {
             const s = this.streaks[i];
             s.x += s.speed * s.direction;
-            s.alpha *= 0.984;
+            s.alpha *= 0.986;
             if (s.alpha < 0.03 || s.x < -s.length - 260 || s.x > w + s.length + 260) {
                 this.streaks.splice(i, 1);
                 continue;
             }
             const y = activeRailY + s.railOffset * RAIL_MARGIN;
-            const alpha = Math.min(1, s.alpha * Math.max(this.intensity, 0.25));
+            const alpha = Math.min(1, s.alpha * this.intensity);
             const headX = s.x;
 
-            // Segmented tapered neon comet tail (bright near leading tip, fading smoothly behind)
-            const segments = 4;
+            // Bold, lightweight 3-segment tapered neon comet tail (using crisp rects for high FPS)
+            const segments = 3;
             const segLen = s.length / segments;
             for (let seg = 0; seg < segments; seg++) {
-                const segRatio = 1 - seg / segments; // 1.0 at head -> 0.25 at tail
+                const segRatio = 1 - seg / segments; // 1.0 -> 0.67 -> 0.33
                 const segStart = s.direction > 0
                     ? headX - (seg + 1) * segLen
                     : headX + seg * segLen;
-                const haloH = 3 + segRatio * 6;
-                const coreH = 1 + segRatio * 1.8;
-                const segFade = Math.pow(segRatio, 1.5);
+                const haloH = 4 + segRatio * 8;
+                const coreH = 1.4 + segRatio * 2.2;
+                const segFade = Math.pow(segRatio, 1.45);
 
                 this.streaksGraphics
-                    .roundRect(segStart, y - haloH * 0.5, segLen + 1.5, haloH, haloH * 0.5)
-                    .fill({ color: s.color, alpha: alpha * 0.28 * segFade });
+                    .rect(segStart, y - haloH * 0.5, segLen + 1, haloH)
+                    .fill({ color: s.color, alpha: alpha * 0.38 * segFade });
                 this.streaksGraphics
-                    .roundRect(segStart, y - coreH * 0.5, segLen + 1, coreH, coreH * 0.5)
-                    .fill({ color: 0xffffff, alpha: alpha * 0.72 * segFade });
+                    .rect(segStart, y - coreH * 0.5, segLen + 1, coreH)
+                    .fill({ color: 0xffffff, alpha: alpha * 0.85 * segFade });
             }
 
             // Luminous leading photon head
-            this.streaksGraphics.circle(headX, y, 6).fill({ color: s.color, alpha: alpha * 0.34 });
-            this.streaksGraphics.circle(headX, y, 2.4).fill({ color: 0xffffff, alpha: Math.min(1, alpha * 0.95) });
+            this.streaksGraphics.circle(headX, y, 8).fill({ color: s.color, alpha: alpha * 0.42 });
+            this.streaksGraphics.circle(headX, y, 3).fill({ color: 0xffffff, alpha: alpha });
         }
     }
 
@@ -627,7 +636,7 @@ export default class WindowKiaiVfx extends WindowBase {
             const color = isGoldAccent ? CYBER_THEME.kiaiGold : CYBER_THEME.kiaiCyan;
             const alpha = (0.2 + beatPulse * 0.24) * Math.min(1, activeEnergy);
 
-            this.spectrumGraphics.roundRect(x, baseY - barH, barW, barH, 2).fill({ color, alpha });
+            this.spectrumGraphics.rect(x, baseY - barH, barW, barH).fill({ color, alpha });
             this.spectrumGraphics.rect(x, baseY - barH, barW, 2).fill({ color: 0xffffff, alpha: alpha * 1.45 });
 
             const peakY = baseY - this.spectrumPeaks[i] - 3;
@@ -638,9 +647,6 @@ export default class WindowKiaiVfx extends WindowBase {
                 });
             }
         }
-
-        // Launch an immediate opening salvo of high-speed light streaks along parallel rails
-        this.spawnParallelRailStreaks(w, 8, true);
     }
 
     private drawShockwaves() {
