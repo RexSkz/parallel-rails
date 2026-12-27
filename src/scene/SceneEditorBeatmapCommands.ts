@@ -36,7 +36,7 @@ function syncSceneTimeToObject(scene: SceneEditorCommandTarget, index: number) {
     if (time1000 === null) {
         return;
     }
-    scene.pos = G.tick.createCursorByTime(time1000, scene.pos?.timingPointIndex ?? 0);
+    scene.pos = G.tick.createCursorByTime(time1000);
     scene.atEdge = false;
     scene.setPlayFrom(time1000 / 1000);
     scene.timeRulerWindow.repaintAllTimingPoints(time1000);

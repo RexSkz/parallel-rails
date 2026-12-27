@@ -63,25 +63,41 @@ export default class WindowTimeRuler extends WindowBase {
     }
 
     paintTpLeftTo(relativeTime: number) {
+        if (!G.tick.tp.length) {
+            return;
+        }
+        if (this.timeLineObject.length === 0) {
+            this.repaintAllTimingPoints(relativeTime);
+            return;
+        }
         setPosition(this.timeLinesInner, () => ({ x: Math.floor(-relativeTime * this.zoom) }), true);
         let position = -Infinity;
         while (this.timeLineObject.length > 0) {
             position = JUDGEMENT_LINE_LEFT + Math.floor(this.zoom * this.timeLineObject[this.timeLineObject.length - 1].time);
             if (Math.floor(-relativeTime * this.zoom) + position > window.innerWidth) {
                 this.timeLineObject.pop();
-                this.timeLinesInner.removeChildAt(this.timeLinesInner.children.length - 1);
+                const removed = this.timeLinesInner.removeChildAt(this.timeLinesInner.children.length - 1);
+                removed?.destroy();
             } else {
                 break;
             }
         }
         const first = this.timeLineObject[0];
+        if (!first) {
+            this.repaintAllTimingPoints(relativeTime);
+            return;
+        }
         let prevPos = G.tick.createCursor(first.timingPointIndex, first.tickIndex);
         let timingPointIndex = prevPos.timingPointIndex;
         let tickIndex = prevPos.tickIndex;
         let time = prevPos.time;
         position = JUDGEMENT_LINE_LEFT + Math.floor(this.zoom * time);
         while (Math.floor(-relativeTime * this.zoom) + position >= 0) {
-            prevPos = G.tick.prevCursor(prevPos, true);
+            const nextPrev = G.tick.prevCursor(prevPos, true);
+            if (!Number.isFinite(nextPrev.time) || nextPrev.time >= time) {
+                break;
+            }
+            prevPos = nextPrev;
             timingPointIndex = prevPos.timingPointIndex;
             tickIndex = prevPos.tickIndex;
             time = prevPos.time;
@@ -93,25 +109,41 @@ export default class WindowTimeRuler extends WindowBase {
     }
 
     paintTpRightTo(relativeTime: number) {
+        if (!G.tick.tp.length) {
+            return;
+        }
+        if (this.timeLineObject.length === 0) {
+            this.repaintAllTimingPoints(relativeTime);
+            return;
+        }
         setPosition(this.timeLinesInner, () => ({ x: Math.floor(-relativeTime * this.zoom) }), true);
         let position = -Infinity;
         while (this.timeLineObject.length > 0) {
             position = JUDGEMENT_LINE_LEFT + Math.floor(this.zoom * this.timeLineObject[0].time);
             if (Math.floor(-relativeTime * this.zoom) + position < 0) {
                 this.timeLineObject.shift();
-                this.timeLinesInner.removeChildAt(0);
+                const removed = this.timeLinesInner.removeChildAt(0);
+                removed?.destroy();
             } else {
                 break;
             }
         }
         const last = this.timeLineObject[this.timeLineObject.length - 1];
+        if (!last) {
+            this.repaintAllTimingPoints(relativeTime);
+            return;
+        }
         let nextPos = G.tick.createCursor(last.timingPointIndex, last.tickIndex);
         let timingPointIndex = nextPos.timingPointIndex;
         let tickIndex = nextPos.tickIndex;
         let time = nextPos.time;
         position = JUDGEMENT_LINE_LEFT + Math.floor(this.zoom * time);
         while (Math.floor(-relativeTime * this.zoom) + position <= window.innerWidth) {
-            nextPos = G.tick.nextCursor(nextPos);
+            const stepped = G.tick.nextCursor(nextPos);
+            if (!Number.isFinite(stepped.time) || stepped.time <= time) {
+                break;
+            }
+            nextPos = stepped;
             timingPointIndex = nextPos.timingPointIndex;
             tickIndex = nextPos.tickIndex;
             time = nextPos.time;
@@ -141,7 +173,13 @@ export default class WindowTimeRuler extends WindowBase {
     }
 
     repaintAllTimingPoints(relativeTime: number) {
-        this.timeLinesInner.removeChildren();
+        for (const child of this.timeLinesInner.removeChildren()) {
+            child.destroy();
+        }
+        if (!G.tick.tp.length) {
+            this.timeLineObject = [];
+            return;
+        }
         setPosition(this.timeLinesInner, () => ({ x: Math.floor(-relativeTime * this.zoom) }), true);
         const pos = G.tick.createCursorByTime(relativeTime);
         let timingPointIndex = pos.timingPointIndex;
@@ -149,25 +187,35 @@ export default class WindowTimeRuler extends WindowBase {
         let time = pos.time;
         let position = JUDGEMENT_LINE_LEFT + Math.floor(this.zoom * time);
         this.timeLineObject = [{ x: position, mod: pos.mod, timingPointIndex, tickIndex, time }];
-        position = Infinity;
+        position = JUDGEMENT_LINE_LEFT + Math.floor(this.zoom * time);
         let prevPos = pos;
+        let prevTime = time;
         while (Math.floor(-relativeTime * this.zoom) + position >= -JUDGEMENT_LINE_LEFT) {
-            prevPos = G.tick.prevCursor(prevPos, true);
+            const nextPrev = G.tick.prevCursor(prevPos, true);
+            if (!Number.isFinite(nextPrev.time) || nextPrev.time >= prevTime) {
+                break;
+            }
+            prevPos = nextPrev;
             timingPointIndex = prevPos.timingPointIndex;
             tickIndex = prevPos.tickIndex;
-            time = prevPos.time;
-            position = JUDGEMENT_LINE_LEFT + Math.floor(this.zoom * time);
-            this.timeLineObject.unshift({ x: position, mod: prevPos.mod, timingPointIndex, tickIndex, time });
+            prevTime = prevPos.time;
+            position = JUDGEMENT_LINE_LEFT + Math.floor(this.zoom * prevTime);
+            this.timeLineObject.unshift({ x: position, mod: prevPos.mod, timingPointIndex, tickIndex, time: prevTime });
         }
-        position = -Infinity;
+        position = JUDGEMENT_LINE_LEFT + Math.floor(this.zoom * time);
         let nextPos = pos;
+        let nextTime = time;
         while (Math.floor(-relativeTime * this.zoom) + position <= window.innerWidth) {
-            nextPos = G.tick.nextCursor(nextPos);
+            const stepped = G.tick.nextCursor(nextPos);
+            if (!Number.isFinite(stepped.time) || stepped.time <= nextTime) {
+                break;
+            }
+            nextPos = stepped;
             timingPointIndex = nextPos.timingPointIndex;
             tickIndex = nextPos.tickIndex;
-            time = nextPos.time;
-            position = JUDGEMENT_LINE_LEFT + Math.floor(this.zoom * time);
-            this.timeLineObject.push({ x: position, mod: nextPos.mod, timingPointIndex, tickIndex, time });
+            nextTime = nextPos.time;
+            position = JUDGEMENT_LINE_LEFT + Math.floor(this.zoom * nextTime);
+            this.timeLineObject.push({ x: position, mod: nextPos.mod, timingPointIndex, tickIndex, time: nextTime });
         }
         for (const item of this.timeLineObject) {
             this.timeLinesInner.addChild(this.getLineByObj(item));

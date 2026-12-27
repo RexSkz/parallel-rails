@@ -1,15 +1,20 @@
 import type { EditorCommand, TimingPoint, TimingPointDraft } from '../types';
 import type { SceneEditorCommandTarget } from './SceneEditorCommands';
+import { findTimingPointIndex } from '../window/WindowHitObjectLayout';
 
 function syncTimingPointEditor(scene: SceneEditorCommandTarget) {
     scene.updateFromCachedData();
 }
 
 export function createAddTimingPointCommand(scene: SceneEditorCommandTarget): EditorCommand {
+    const pos1000 = Math.round(scene.data.currentTime * 1000);
+    const activeTp = scene.data.timingPoints.length
+        ? scene.data.timingPoints[findTimingPointIndex(scene.data.timingPoints, pos1000)]
+        : null;
     const newTimingPoint: TimingPoint = {
-        bpm1000: Math.round(scene.data.timingPoints[0]?.bpm1000 || 120000),
-        pos1000: Math.round(scene.data.currentTime * 1000),
-        metronome: scene.data.timingPoints[0]?.metronome || 4,
+        bpm1000: Math.round(activeTp?.bpm1000 || scene.data.timingPoints[0]?.bpm1000 || 120000),
+        pos1000,
+        metronome: activeTp?.metronome || scene.data.timingPoints[0]?.metronome || 4,
         kiai: false
     };
     return {

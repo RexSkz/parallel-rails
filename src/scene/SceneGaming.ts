@@ -443,7 +443,7 @@ export default class SceneGaming extends SceneBase {
             return;
         }
         if (!this.timingCursor) {
-            this.timingCursor = G.tick.createCursorByTime(currentTime1000, 0);
+            this.timingCursor = G.tick.createCursorByTime(currentTime1000);
             return;
         }
         while (this.timingCursor && currentTime1000 >= this.timingCursor.endTime) {

@@ -457,7 +457,7 @@ export default class WindowHitObject extends WindowBase {
         if (!this.timingPoints.length) {
             return [] as number[];
         }
-        let cursor = G.tick.createCursorByTime(this.lastUpdated, 0);
+        let cursor = G.tick.createCursorByTime(this.lastUpdated);
         while (cursor.time > 0 && cursor.mod.divisor !== 0) {
             cursor = G.tick.prevCursor(cursor, true);
         }

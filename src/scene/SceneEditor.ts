@@ -218,10 +218,13 @@ export default class SceneEditor extends SceneBase {
                 localStorage.removeItem(this.storageKey);
                 window.Debug?.log('editor', 'Restored beatmap from local cache', { storageKey: this.storageKey });
                 alert('Data loaded, cache has been erased, you have to press Ctrl+S to cache it again.');
-            } else if (confirm('Would you like to erase this cache?')) {
-                localStorage.removeItem(this.storageKey);
-                window.Debug?.log('editor', 'Removed local beatmap cache', { storageKey: this.storageKey });
-                alert('Cached data has been erased.');
+            } else {
+                if (confirm('Would you like to erase this cache?')) {
+                    localStorage.removeItem(this.storageKey);
+                    window.Debug?.log('editor', 'Removed local beatmap cache', { storageKey: this.storageKey });
+                    alert('Cached data has been erased.');
+                }
+                this.updateFromCachedData();
             }
         } else {
             this.updateFromCachedData();
@@ -233,7 +236,7 @@ export default class SceneEditor extends SceneBase {
             this.audio.pause();
             this.data.currentTime = this.data.duration;
         }
-        if (this.audio.playing && this.data.currentTime * 1000 >= this.pos.endTime) {
+        if (this.audio.playing && this.pos && this.data.currentTime * 1000 >= this.pos.endTime) {
             this.pos = G.tick.nextCursor(this.pos, Boolean(G.input.isRepeated(G.input.CTRL)));
             if (this.tpWindow.style.opacity === '1') {
                 const index = this.pos.mod;
@@ -274,8 +277,14 @@ export default class SceneEditor extends SceneBase {
     updateFromCachedData() {
         this.data = sanitizeBeatmapData({ ...this.data, duration: this.audio.buffer.duration, isEditMode: true });
         G.tick.tp = this.data.timingPoints;
-        this.pos = G.tick.createCursorByTime(this.data.currentTime * 1000, 0);
-        this.timeRulerWindow.repaintAllTimingPoints(0);
+        const currentTime1000 = this.data.currentTime * 1000;
+        this.pos = G.tick.createCursorByTime(currentTime1000);
+        this.timeRulerWindow.repaintAllTimingPoints(currentTime1000);
+        if (this.hitObjectWindow) {
+            this.hitObjectWindow.timingPoints = this.data.timingPoints;
+            this.hitObjectWindow.hitObjects = this.data.hitObjects;
+            this.hitObjectWindow.refreshCurrentLayout();
+        }
         this.tpWindow.timingPoints = this.data.timingPoints;
         this.tpWindow.selectedTimingPointIndex = Math.min(this.tpWindow.selectedTimingPointIndex ?? 0, Math.max(this.data.timingPoints.length - 1, 0));
         const selectedTimingPoint = this.data.timingPoints[this.tpWindow.selectedTimingPointIndex] || this.data.timingPoints[0];
