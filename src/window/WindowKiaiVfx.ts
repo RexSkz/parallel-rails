@@ -5,7 +5,7 @@
 import { Graphics, Text } from 'pixi.js';
 import G from '../Global';
 import { CYBER_THEME } from '../Theme';
-import type { TimingPoint } from '../types';
+import type { SoundHandle, TimingPoint } from '../types';
 import WindowBase from './WindowBase';
 import { findTimingPointIndex } from './WindowHitObjectLayout';
 
@@ -50,10 +50,41 @@ type SparkParticle = {
     color: number;
 };
 
-const SPECTRUM_BAR_COUNT = 40;
+type CornerStarParticle = {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    drag: number;
+    size: number;
+    points: 4 | 5;
+    rotation: number;
+    rotSpeed: number;
+    baseAlpha: number;
+    twinklePhase: number;
+    twinkleSpeed: number;
+    life: number;
+    maxLife: number;
+};
+
+type CornerMistPuff = {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    drag: number;
+    radius: number;
+    growRate: number;
+    baseAlpha: number;
+    life: number;
+    maxLife: number;
+};
+
+const SPECTRUM_BAR_COUNT = 52;
 
 export default class WindowKiaiVfx extends WindowBase {
     private auraGraphics: Graphics;
+    private mistGraphics: Graphics;
     private streaksGraphics: Graphics;
     private spectrumGraphics: Graphics;
     private shockwaveGraphics: Graphics;
@@ -62,12 +93,18 @@ export default class WindowKiaiVfx extends WindowBase {
     private badgeText: Text;
 
     private intensity: number;
+    private edgeGlowIntensity: number;
+    private wasKiai: boolean;
+    private lastTime1000: number;
     private lastBeatNumber: number;
     private hitEnergy: number;
     private shockwaves: Shockwave[];
     private streaks: RailStreak[];
     private sparks: SparkParticle[];
+    private cornerStars: CornerStarParticle[];
+    private cornerMistPuffs: CornerMistPuff[];
     private spectrumHeights: number[];
+    private spectrumPeaks: number[];
     private state: KiaiVisualState;
 
     constructor() {
@@ -76,6 +113,8 @@ export default class WindowKiaiVfx extends WindowBase {
 
         this.auraGraphics = new Graphics();
         this.auraGraphics.label = 'KIAI_AURA';
+        this.mistGraphics = new Graphics();
+        this.mistGraphics.label = 'KIAI_CORNER_MIST';
         this.streaksGraphics = new Graphics();
         this.streaksGraphics.label = 'KIAI_STREAKS';
         this.spectrumGraphics = new Graphics();
@@ -103,6 +142,7 @@ export default class WindowKiaiVfx extends WindowBase {
         this.badgeText.visible = false;
 
         this.stage.addChild(this.auraGraphics);
+        this.stage.addChild(this.mistGraphics);
         this.stage.addChild(this.streaksGraphics);
         this.stage.addChild(this.spectrumGraphics);
         this.stage.addChild(this.shockwaveGraphics);
@@ -111,12 +151,18 @@ export default class WindowKiaiVfx extends WindowBase {
         this.stage.addChild(this.badgeText);
 
         this.intensity = 0;
+        this.edgeGlowIntensity = 0;
+        this.wasKiai = false;
+        this.lastTime1000 = -Infinity;
         this.lastBeatNumber = Number.MIN_SAFE_INTEGER;
         this.hitEnergy = 0;
         this.shockwaves = [];
         this.streaks = [];
         this.sparks = [];
+        this.cornerStars = [];
+        this.cornerMistPuffs = [];
         this.spectrumHeights = Array.from({ length: SPECTRUM_BAR_COUNT }, () => 0);
+        this.spectrumPeaks = Array.from({ length: SPECTRUM_BAR_COUNT }, () => 0);
         this.state = {
             isKiai: false,
             intensity: 0,
@@ -165,7 +211,7 @@ export default class WindowKiaiVfx extends WindowBase {
         });
     }
 
-    update(time1000: number, timingPoints: TimingPoint[], activeRailY: number) {
+    update(time1000: number, timingPoints: TimingPoint[], activeRailY: number, audio?: SoundHandle | null) {
         const w = window.innerWidth;
         const h = window.innerHeight;
 
@@ -173,10 +219,25 @@ export default class WindowKiaiVfx extends WindowBase {
             ? (timingPoints[findTimingPointIndex(timingPoints, time1000)] || timingPoints[0])
             : null;
         const isKiai = Boolean(tp?.kiai);
+
+        // Fire the 4-corner translucent star-mist burst at the exact instant Kiai begins
+        const isForwardEntry = this.lastTime1000 === -Infinity || time1000 >= this.lastTime1000 - 40;
+        if (isKiai && !this.wasKiai && isForwardEntry && time1000 >= 0) {
+            this.triggerKiaiEntryBurst(w, h);
+        }
+        this.wasKiai = isKiai;
+        this.lastTime1000 = time1000;
+
         const targetIntensity = isKiai ? 1 : 0;
         this.intensity += (targetIntensity - this.intensity) * (isKiai ? 0.1 : 0.06);
         if (Math.abs(targetIntensity - this.intensity) < 0.002) {
             this.intensity = targetIntensity;
+        }
+
+        // Screen edge soft glow slowly illuminates over ~2 seconds as Kiai unfolds
+        this.edgeGlowIntensity += (targetIntensity - this.edgeGlowIntensity) * (isKiai ? 0.024 : 0.045);
+        if (Math.abs(targetIntensity - this.edgeGlowIntensity) < 0.001) {
+            this.edgeGlowIntensity = targetIntensity;
         }
 
         let beatPhase = 0;
@@ -211,11 +272,161 @@ export default class WindowKiaiVfx extends WindowBase {
         };
 
         this.drawEdgeAura(w, h, beatPulse, downbeatPulse);
+        this.drawCornerMist();
         this.drawRailStreaks(w, activeRailY);
-        this.drawSpectrum(w, h, time1000, beatPulse);
+        this.drawSpectrum(w, h, time1000, beatPulse, audio);
         this.drawShockwaves();
         this.drawSparks();
         this.drawKiaiBadge(w, beatPulse);
+    }
+
+    /**
+     * Sprays an ultra-delicate white star-mist burst inward from all 4 screen corners,
+     * reaching roughly 1/4 of the way across the viewport before softly dispersing.
+     */
+    private triggerKiaiEntryBurst(w: number, h: number) {
+        const halfDiag = Math.hypot(w * 0.5, h * 0.5);
+        // Target travel distance: ~1/4 of the viewport span from each corner toward center
+        const targetTravel = halfDiag * 0.46; // ~0.23 of full screen diagonal (~1/4 screen inward)
+
+        const corners: Array<{ x: number; y: number; angle: number }> = [
+            { x: -12, y: -12, angle: Math.atan2(h, w) },
+            { x: w + 12, y: -12, angle: Math.atan2(h, -w) },
+            { x: -12, y: h + 12, angle: Math.atan2(-h, w) },
+            { x: w + 12, y: h + 12, angle: Math.atan2(-h, -w) }
+        ];
+
+        for (const corner of corners) {
+            // Layer 1: Ethereal translucent mist puffs drifting inward
+            const puffCount = 9;
+            for (let i = 0; i < puffCount; i++) {
+                const spread = (Math.random() - 0.5) * 0.82;
+                const dir = corner.angle + spread;
+                const drag = 0.942 + Math.random() * 0.018;
+                const desiredDist = targetTravel * (0.45 + Math.random() * 0.65);
+                // Geometric series sum: dist ~= v0 / (1 - drag)
+                const speed = desiredDist * (1 - drag);
+                const maxLife = 82 + Math.floor(Math.random() * 44);
+                this.cornerMistPuffs.push({
+                    x: corner.x + Math.cos(dir) * (Math.random() * 14),
+                    y: corner.y + Math.sin(dir) * (Math.random() * 14),
+                    vx: Math.cos(dir) * speed,
+                    vy: Math.sin(dir) * speed,
+                    drag,
+                    radius: 26 + Math.random() * 44,
+                    growRate: 0.45 + Math.random() * 0.55,
+                    baseAlpha: 0.022 + Math.random() * 0.026,
+                    life: maxLife,
+                    maxLife
+                });
+            }
+
+            // Layer 2: Cloud of tiny high-transparency white stars forming the mist spray
+            const starCount = 42;
+            for (let i = 0; i < starCount; i++) {
+                const spread = (Math.random() - 0.5) * 0.96;
+                const dir = corner.angle + spread;
+                const drag = 0.935 + Math.random() * 0.026;
+                const desiredDist = targetTravel * (0.28 + Math.pow(Math.random(), 0.72) * 0.88);
+                const speed = desiredDist * (1 - drag);
+                const maxLife = 72 + Math.floor(Math.random() * 58);
+                this.cornerStars.push({
+                    x: corner.x + Math.cos(dir) * (Math.random() * 18),
+                    y: corner.y + Math.sin(dir) * (Math.random() * 18),
+                    vx: Math.cos(dir) * speed,
+                    vy: Math.sin(dir) * speed,
+                    drag,
+                    size: 2.2 + Math.random() * 4.4,
+                    points: i % 3 === 0 ? 5 : 4,
+                    rotation: Math.random() * Math.PI * 2,
+                    rotSpeed: (Math.random() - 0.5) * 0.075,
+                    baseAlpha: 0.11 + Math.random() * 0.21,
+                    twinklePhase: Math.random() * Math.PI * 2,
+                    twinkleSpeed: 0.14 + Math.random() * 0.18,
+                    life: maxLife,
+                    maxLife
+                });
+            }
+        }
+    }
+
+    private drawCornerMist() {
+        this.mistGraphics.clear();
+        if (this.cornerMistPuffs.length === 0 && this.cornerStars.length === 0) {
+            return;
+        }
+
+        // Draw soft translucent white mist puffs behind the tiny stars
+        for (let i = this.cornerMistPuffs.length - 1; i >= 0; i--) {
+            const puff = this.cornerMistPuffs[i];
+            puff.x += puff.vx;
+            puff.y += puff.vy;
+            puff.vx *= puff.drag;
+            puff.vy *= puff.drag;
+            puff.radius += puff.growRate;
+            puff.life--;
+            if (puff.life <= 0) {
+                this.cornerMistPuffs.splice(i, 1);
+                continue;
+            }
+            const progress = 1 - puff.life / puff.maxLife;
+            const fadeIn = Math.min(1, progress / 0.16);
+            const fadeOut = Math.pow(1 - progress, 1.55);
+            const alpha = puff.baseAlpha * fadeIn * fadeOut;
+            if (alpha <= 0.002) {
+                continue;
+            }
+            this.mistGraphics.circle(puff.x, puff.y, puff.radius).fill({ color: 0xffffff, alpha });
+            this.mistGraphics.circle(puff.x, puff.y, puff.radius * 0.56).fill({ color: 0xe6f8ff, alpha: alpha * 1.1 });
+        }
+
+        // Draw delicate, high-transparency tiny white stars spraying from the corners
+        for (let i = this.cornerStars.length - 1; i >= 0; i--) {
+            const s = this.cornerStars[i];
+            s.x += s.vx;
+            s.y += s.vy;
+            s.vx *= s.drag;
+            s.vy *= s.drag;
+            s.rotation += s.rotSpeed;
+            s.twinklePhase += s.twinkleSpeed;
+            s.life--;
+            if (s.life <= 0) {
+                this.cornerStars.splice(i, 1);
+                continue;
+            }
+            const progress = 1 - s.life / s.maxLife;
+            const fadeIn = Math.min(1, progress / 0.1);
+            const fadeOut = Math.pow(1 - progress, 1.45);
+            const twinkle = 0.72 + 0.28 * Math.sin(s.twinklePhase);
+            const alpha = s.baseAlpha * fadeIn * fadeOut * twinkle;
+            if (alpha <= 0.004) {
+                continue;
+            }
+            const outerR = s.size * (0.75 + 0.35 * (1 - progress * 0.5));
+            const innerR = outerR * (s.points === 4 ? 0.34 : 0.42);
+            this.drawStarPolygon(this.mistGraphics, s.x, s.y, s.points, outerR, innerR, s.rotation, alpha);
+        }
+    }
+
+    private drawStarPolygon(
+        g: Graphics,
+        cx: number,
+        cy: number,
+        points: number,
+        outerR: number,
+        innerR: number,
+        rotation: number,
+        alpha: number
+    ) {
+        const verts: number[] = [];
+        const total = points * 2;
+        const step = Math.PI / points;
+        for (let i = 0; i < total; i++) {
+            const r = i % 2 === 0 ? outerR : innerR;
+            const a = rotation + i * step;
+            verts.push(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        }
+        g.poly(verts).fill({ color: 0xffffff, alpha });
     }
 
     private onKiaiBeat(w: number, activeRailY: number, isDownbeat: boolean) {
@@ -249,28 +460,42 @@ export default class WindowKiaiVfx extends WindowBase {
 
     private drawEdgeAura(w: number, h: number, beatPulse: number, downbeatPulse: number) {
         this.auraGraphics.clear();
-        if (this.intensity <= 0.01) {
+        if (this.edgeGlowIntensity <= 0.005) {
             return;
         }
-        const k = this.intensity;
-        const bandHeight = 72 + beatPulse * 38;
-        const layers = 6;
+        // Smooth ease-in curve so the full-perimeter soft glow gently blooms after Kiai starts
+        const g = Math.pow(this.edgeGlowIntensity, 1.15);
+        const topBottomSpan = (96 + beatPulse * 34) * (0.65 + 0.35 * g);
+        const sideSpan = (84 + beatPulse * 28) * (0.65 + 0.35 * g);
+        const layers = 9;
+
         for (let i = 0; i < layers; i++) {
             const t = i / layers;
-            const sliceH = bandHeight / layers;
-            const fade = Math.pow(1 - t, 1.8);
-            const alpha = (0.11 + beatPulse * 0.14 + downbeatPulse * 0.08) * fade * k;
-            const color = i < 2 && downbeatPulse > 0.25 ? CYBER_THEME.kiaiGold : CYBER_THEME.kiaiCyan;
-            // Top edge glow
-            this.auraGraphics.rect(0, i * sliceH, w, sliceH + 1).fill({ color, alpha });
-            // Bottom edge glow
-            this.auraGraphics.rect(0, h - (i + 1) * sliceH, w, sliceH + 1).fill({ color, alpha: alpha * 1.1 });
+            const fade = Math.pow(1 - t, 2.25);
+            const sliceY = topBottomSpan / layers;
+            const sliceX = sideSpan / layers;
+
+            const baseAlpha = (0.095 + beatPulse * 0.09 + downbeatPulse * 0.055) * fade * g;
+            const edgeColor = i < 2 && downbeatPulse > 0.28
+                ? CYBER_THEME.kiaiGold
+                : (i === 0 ? 0xdff8ff : CYBER_THEME.kiaiCyan);
+
+            // Top & bottom soft feathered glow
+            this.auraGraphics.rect(0, i * sliceY, w, sliceY + 1).fill({ color: edgeColor, alpha: baseAlpha });
+            this.auraGraphics.rect(0, h - (i + 1) * sliceY, w, sliceY + 1).fill({ color: edgeColor, alpha: baseAlpha * 1.08 });
+
+            // Left & right soft feathered glow completing the full-screen perimeter halo
+            const sideAlpha = baseAlpha * 0.85;
+            this.auraGraphics.rect(i * sliceX, 0, sliceX + 1, h).fill({ color: edgeColor, alpha: sideAlpha });
+            this.auraGraphics.rect(w - (i + 1) * sliceX, 0, sliceX + 1, h).fill({ color: edgeColor, alpha: sideAlpha });
         }
 
-        // Crisp neon top/bottom trim line
-        const trimAlpha = (0.35 + beatPulse * 0.45) * k;
-        this.auraGraphics.rect(0, 0, w, 2).fill({ color: CYBER_THEME.kiaiCyan, alpha: trimAlpha });
-        this.auraGraphics.rect(0, h - 2, w, 2).fill({ color: CYBER_THEME.kiaiGold, alpha: trimAlpha });
+        // Delicate luminous perimeter rim
+        const rimAlpha = (0.26 + beatPulse * 0.34) * g;
+        this.auraGraphics.rect(0, 0, w, 2).fill({ color: CYBER_THEME.kiaiCyan, alpha: rimAlpha });
+        this.auraGraphics.rect(0, h - 2, w, 2).fill({ color: CYBER_THEME.kiaiGold, alpha: rimAlpha });
+        this.auraGraphics.rect(0, 0, 2, h).fill({ color: CYBER_THEME.kiaiCyan, alpha: rimAlpha * 0.72 });
+        this.auraGraphics.rect(w - 2, 0, 2, h).fill({ color: CYBER_THEME.kiaiCyan, alpha: rimAlpha * 0.72 });
     }
 
     private drawRailStreaks(w: number, activeRailY: number) {
@@ -291,35 +516,70 @@ export default class WindowKiaiVfx extends WindowBase {
         }
     }
 
-    private drawSpectrum(w: number, h: number, time1000: number, beatPulse: number) {
+    private drawSpectrum(w: number, h: number, time1000: number, beatPulse: number, audio?: SoundHandle | null) {
         this.spectrumGraphics.clear();
-        const activeEnergy = this.intensity * 0.85 + this.hitEnergy * 0.25;
+        const activeEnergy = this.intensity * 0.92 + this.hitEnergy * 0.28;
         if (activeEnergy <= 0.02) {
             return;
         }
-        const marginX = w * 0.05;
+        const marginX = w * 0.04;
         const totalWidth = w - marginX * 2;
         const slotW = totalWidth / SPECTRUM_BAR_COUNT;
-        const barW = Math.max(3, slotW * 0.56);
+        const barW = Math.max(3, slotW * 0.58);
         const baseY = h - TIMING_WINDOW_HEIGHT - 16;
-        const t = time1000 * 0.004;
+
+        // Sample live WebAudio FFT spectrum for rapid, genuine audio-reactive motion
+        const liveBins = G.audio.sampleSpectrum(SPECTRUM_BAR_COUNT, audio);
+        const fastT = time1000 * 0.0115;
 
         for (let i = 0; i < SPECTRUM_BAR_COUNT; i++) {
             const norm = i / (SPECTRUM_BAR_COUNT - 1);
-            const centerWeight = 1 - Math.abs(norm - 0.5) * 1.15;
-            const wave = 0.5 + 0.5 * Math.sin(t + i * 0.65) * Math.cos(t * 0.6 - i * 0.35);
-            const targetH = (8 + (28 * wave + 34 * beatPulse) * Math.max(0.25, centerWeight)) * activeEnergy;
-            this.spectrumHeights[i] += (targetH - this.spectrumHeights[i]) * 0.28;
+            const centerWeight = 1 - Math.abs(norm - 0.5) * 0.9;
 
-            const barH = this.spectrumHeights[i];
+            let targetH: number;
+            if (liveBins) {
+                const audioMag = liveBins[i];
+                // Combine high-refresh real audio spectrum with crisp BPM beat pulse lift
+                const beatLift = beatPulse * (16 + 22 * centerWeight) * (0.45 + 0.55 * audioMag);
+                const audioH = audioMag * (66 + 24 * centerWeight);
+                targetH = (5 + audioH + beatLift) * activeEnergy;
+            } else {
+                // Fast rhythmic fallback when paused / scrubbing in editor
+                const wave = 0.5 + 0.5 * Math.sin(fastT + i * 0.72) * Math.cos(fastT * 0.78 - i * 0.41);
+                targetH = (7 + (34 * wave + 38 * beatPulse) * Math.max(0.28, centerWeight)) * activeEnergy;
+            }
+
+            // Snappy attack (0.74) & crisp decay (0.40) for noticeably faster refresh feel
+            const prevH = this.spectrumHeights[i];
+            const lerp = targetH > prevH ? 0.74 : 0.4;
+            const barH = prevH + (targetH - prevH) * lerp;
+            this.spectrumHeights[i] = barH;
+
+            // Peak-hold cap tracks transients and glides gently downward
+            if (barH >= this.spectrumPeaks[i]) {
+                this.spectrumPeaks[i] = barH;
+            } else {
+                this.spectrumPeaks[i] = Math.max(barH, this.spectrumPeaks[i] - 1.35);
+            }
+
             if (barH < 1.5) {
                 continue;
             }
             const x = marginX + i * slotW + (slotW - barW) * 0.5;
-            const color = i % 5 === 0 ? CYBER_THEME.kiaiGold : CYBER_THEME.kiaiCyan;
-            const alpha = (0.18 + beatPulse * 0.22) * Math.min(1, activeEnergy);
+            const isGoldAccent = i % 4 === 0 || barH > 58;
+            const color = isGoldAccent ? CYBER_THEME.kiaiGold : CYBER_THEME.kiaiCyan;
+            const alpha = (0.2 + beatPulse * 0.24) * Math.min(1, activeEnergy);
+
             this.spectrumGraphics.roundRect(x, baseY - barH, barW, barH, 2).fill({ color, alpha });
-            this.spectrumGraphics.rect(x, baseY - barH, barW, 2).fill({ color: 0xffffff, alpha: alpha * 1.35 });
+            this.spectrumGraphics.rect(x, baseY - barH, barW, 2).fill({ color: 0xffffff, alpha: alpha * 1.45 });
+
+            const peakY = baseY - this.spectrumPeaks[i] - 3;
+            if (this.spectrumPeaks[i] - barH > 2.5) {
+                this.spectrumGraphics.rect(x, peakY, barW, 2).fill({
+                    color: isGoldAccent ? 0xfff3c4 : 0xd8f9ff,
+                    alpha: Math.min(0.85, alpha * 1.55)
+                });
+            }
         }
     }
 

@@ -5,9 +5,17 @@ export type HitSoundKind = 'orange' | 'green' | 'slider' | 'sliderRelease' | 'bo
 export default class Audio {
     bgm: SoundHandle;
     private noiseBuffer: AudioBuffer | null;
+    private analyser: AnalyserNode | null;
+    private freqData: Uint8Array<ArrayBuffer> | null;
+    private tappedNodes: WeakSet<AudioNode>;
+    private spectrumScratch: Float32Array;
 
     constructor() {
         this.noiseBuffer = null;
+        this.analyser = null;
+        this.freqData = null;
+        this.tappedNodes = new WeakSet<AudioNode>();
+        this.spectrumScratch = new Float32Array(64);
         this.bgm = {
             name: '',
             playing: false,
@@ -236,6 +244,89 @@ export default class Audio {
     }
 
     update() {}
+
+    /**
+     * Taps a playing SoundHandle's WebAudio output node into a shared AnalyserNode
+     * without altering audio routing or volume.
+     */
+    private ensureSpectrumAnalyser(audio?: SoundHandle | null): AnalyserNode | null {
+        if (typeof actx === 'undefined' || !actx) {
+            return null;
+        }
+        if (!this.analyser) {
+            try {
+                const analyser = actx.createAnalyser();
+                analyser.fftSize = 256;
+                analyser.minDecibels = -86;
+                analyser.maxDecibels = -12;
+                // Low smoothing for crisp, high-refresh visual response to fast percussion & synth transients
+                analyser.smoothingTimeConstant = 0.36;
+                this.analyser = analyser;
+                this.freqData = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+            } catch {
+                return null;
+            }
+        }
+        const tapNode = audio?.panNode || audio?.volumeNode;
+        if (tapNode && !this.tappedNodes.has(tapNode)) {
+            try {
+                tapNode.connect(this.analyser);
+                this.tappedNodes.add(tapNode);
+            } catch {
+                // Ignore nodes belonging to a different AudioContext
+            }
+        }
+        return this.analyser;
+    }
+
+    /**
+     * Returns real-time normalized [0..1] audio spectrum magnitudes mirrored from center (bass)
+     * out to edges (treble), or null when audio is not actively playing.
+     */
+    sampleSpectrum(barCount: number, audio?: SoundHandle | null): Float32Array | null {
+        if (!audio?.playing) {
+            return null;
+        }
+        const analyser = this.ensureSpectrumAnalyser(audio);
+        if (!analyser || !this.freqData) {
+            return null;
+        }
+        analyser.getByteFrequencyData(this.freqData);
+        if (this.spectrumScratch.length !== barCount) {
+            this.spectrumScratch = new Float32Array(barCount);
+        }
+
+        const binCount = this.freqData.length; // 128 bins up to Nyquist (~22-24kHz)
+        const half = barCount * 0.5;
+        const usableMaxBin = Math.min(binCount - 1, 78); // Focus on musically active 40Hz..13kHz range
+
+        for (let i = 0; i < barCount; i++) {
+            // Distance from center [0 = bass center, 1 = high-frequency edges]
+            const distNorm = Math.min(1, Math.abs(i + 0.5 - half) / Math.max(1, half));
+            // Perceptual logarithmic bin mapping
+            const startRatio = Math.pow(distNorm, 1.65);
+            const endRatio = Math.pow(Math.min(1, distNorm + 1 / Math.max(1, half)), 1.65);
+            const binStart = Math.max(1, Math.floor(1 + startRatio * (usableMaxBin - 1)));
+            const binEnd = Math.max(binStart, Math.min(usableMaxBin, Math.ceil(1 + endRatio * (usableMaxBin - 1))));
+
+            let peak = 0;
+            let sum = 0;
+            let count = 0;
+            for (let b = binStart; b <= binEnd; b++) {
+                const v = this.freqData[b] / 255;
+                if (v > peak) peak = v;
+                sum += v;
+                count++;
+            }
+            const avg = count > 0 ? sum / count : 0;
+            // Emphasize peaks slightly + lift treble slightly so high-hats pop cleanly
+            const trebleBoost = 1 + distNorm * 0.35;
+            const raw = Math.min(1, (peak * 0.65 + avg * 0.35) * trebleBoost);
+            // Gentle contrast curve so quiet floors stay clean while transients snap high
+            this.spectrumScratch[i] = Math.pow(raw, 1.15);
+        }
+        return this.spectrumScratch;
+    }
 
     getCurrentPlayTime(audio: SoundHandle): number {
         return audio.soundNode ? (audio.startOffset + audio.soundNode.context.currentTime - audio.startTime) : 0;

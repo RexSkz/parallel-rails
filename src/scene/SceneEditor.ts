@@ -267,7 +267,7 @@ export default class SceneEditor extends SceneBase {
         this.updateInputs();
         this.updatePlayFromTime();
         const activeRailY = this.hitObjectWindow.getRailY(0, window.innerHeight);
-        this.kiaiVfx.update(this.data.currentTime * 1000, this.data.timingPoints, activeRailY);
+        this.kiaiVfx.update(this.data.currentTime * 1000, this.data.timingPoints, activeRailY, this.audio);
         const kiaiState = this.kiaiVfx.getState();
         this.updateTimingWindow(kiaiState.isKiai);
         this.updatePlaybackHitSounds();

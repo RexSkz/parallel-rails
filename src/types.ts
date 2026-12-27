@@ -184,6 +184,8 @@ export type SoundHandle = {
             currentTime: number;
         };
     };
+    volumeNode?: AudioNode;
+    panNode?: AudioNode;
     fadeOut: (duration: number) => void;
     fadeIn: (duration: number) => void;
     playFrom: (time: number) => void;

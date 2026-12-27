@@ -620,7 +620,7 @@ export default class SceneGaming extends SceneBase {
         }
 
         const activeRailY = this.hitObjectWindow.getRailY(0, window.innerHeight);
-        this.kiaiVfx.update(time * 1000, this.data.timingPoints, activeRailY);
+        this.kiaiVfx.update(time * 1000, this.data.timingPoints, activeRailY, this.audio);
         const kiaiState = this.kiaiVfx.getState();
 
         this.hitObjectWindow.update(time, kiaiState);
