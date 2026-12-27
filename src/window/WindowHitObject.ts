@@ -292,27 +292,25 @@ export default class WindowHitObject extends WindowBase {
 
             if (highlight > 0.02) {
                 const kiaiBoost = kiaiIntensity * (0.25 + beatPulse * 0.45);
-                const haloColor = downbeatPulse > 0.3 && kiaiIntensity > 0.2 ? CYBER_THEME.kiaiGold : CYBER_THEME.railCyan;
-                // Wide ambient magnetic conduit glow
+                const haloColor = downbeatPulse > 0.3 && kiaiIntensity > 0.2 ? CYBER_THEME.kiaiGold : 0xffffff;
+                // Wide ambient glow behind pure white active rail
                 guide.sprite.moveTo(0, 0).lineTo(w, 0);
-                guide.sprite.stroke({ width: 16 + kiaiBoost * 10, color: haloColor, alpha: (0.07 + kiaiBoost * 0.08) * highlight });
+                guide.sprite.stroke({ width: 14 + kiaiBoost * 10, color: haloColor, alpha: (0.06 + kiaiBoost * 0.08) * highlight });
                 guide.sprite.moveTo(0, 0).lineTo(w, 0);
-                guide.sprite.stroke({ width: 6 + kiaiBoost * 3, color: CYBER_THEME.railCyan, alpha: (0.2 + kiaiBoost * 0.18) * highlight });
+                guide.sprite.stroke({ width: 5 + kiaiBoost * 3, color: 0xffffff, alpha: (0.16 + kiaiBoost * 0.14) * highlight });
                 guide.sprite.moveTo(0, 0).lineTo(w, 0);
-                guide.sprite.stroke({ width: 2, color: CYBER_THEME.railWhite, alpha: Math.min(1, 0.85 + 0.15 * highlight) });
+                guide.sprite.stroke({ width: 2, color: 0xffffff, alpha: Math.min(1, 0.88 + 0.12 * highlight) });
             } else {
-                const isNear = distance < 2.6;
-                const isMid = distance < 3.8;
-                const railColor = isNear ? CYBER_THEME.railCyan : 0x94b4d1;
-                const lineWidth = isNear ? 1.4 : (isMid ? 1.2 : 1);
-                const strokeAlpha = isNear ? 0.54 : (isMid ? 0.42 : 0.28);
+                // All parallel rails are pure white, softly fading out with distance from center
+                const lineWidth = distance < 2.6 ? 1.4 : (distance < 3.8 ? 1.2 : 1);
+                const strokeAlpha = distance < 2.6 ? 0.58 : (distance < 3.8 ? 0.44 : 0.3);
                 guide.sprite.moveTo(0, 0).lineTo(w, 0);
-                guide.sprite.stroke({ width: lineWidth, color: railColor, alpha: strokeAlpha });
-                // Subtle station tick marks along inactive rails
+                guide.sprite.stroke({ width: lineWidth, color: 0xffffff, alpha: strokeAlpha });
+                // Subtle white station tick marks along inactive rails
                 for (let tx = JUDGEMENT_LINE_LEFT + 120; tx < w - 40; tx += 120) {
                     guide.sprite.moveTo(tx, -3).lineTo(tx, 3);
                 }
-                guide.sprite.stroke({ width: 1, color: railColor, alpha: strokeAlpha * 0.65 });
+                guide.sprite.stroke({ width: 1, color: 0xffffff, alpha: strokeAlpha * 0.55 });
             }
 
             // Left-margin relative rail indicator (+4..+1, 00, -1..-4)
@@ -324,7 +322,7 @@ export default class WindowHitObject extends WindowBase {
                 guide.indexLabel.x = 18;
                 guide.indexLabel.y = y;
                 guide.indexLabel.alpha = highlight > 0.3 ? 0.92 : Math.max(0.28, alpha * 0.72);
-                guide.indexLabel.style.fill = highlight > 0.3 ? CYBER_THEME.textCyan : CYBER_THEME.textSecondary;
+                guide.indexLabel.style.fill = '#ffffff';
             }
         }
     }
@@ -538,28 +536,28 @@ export default class WindowHitObject extends WindowBase {
         }
         this.primaryBeatGuides = [];
         const ticks = this.collectVisiblePrimaryBeatTicks();
-        for (const tickTime1000 of ticks) {
-            this.primaryBeatGuides.push(this.createPrimaryBeatGuide(tickTime1000));
+        for (const tick of ticks) {
+            this.primaryBeatGuides.push(this.createPrimaryBeatGuide(tick.time, tick.isMeasureStart));
         }
     }
 
     collectVisiblePrimaryBeatTicks() {
         if (!this.timingPoints.length) {
-            return [] as number[];
+            return [] as Array<{ time: number; isMeasureStart: boolean }>;
         }
         let cursor = G.tick.createCursorByTime(this.lastUpdated);
         while (cursor.time > 0 && cursor.mod.divisor !== 0) {
             cursor = G.tick.prevCursor(cursor, true);
         }
-        const visibleTicks: number[] = [];
-        const backwardTicks: number[] = [];
+        const visibleTicks: Array<{ time: number; isMeasureStart: boolean }> = [];
+        const backwardTicks: Array<{ time: number; isMeasureStart: boolean }> = [];
         let backwardCursor: TickCursor = cursor;
         while (true) {
             const x = calculateHitObjectX(findBpmAtTime(this.timingPoints, backwardCursor.time), backwardCursor.time, this.lastUpdated);
             if (x < 0) {
                 break;
             }
-            backwardTicks.push(backwardCursor.time);
+            backwardTicks.push({ time: backwardCursor.time, isMeasureStart: backwardCursor.mod.tick === 0 });
             if (backwardCursor.time <= 0) {
                 break;
             }
@@ -581,7 +579,7 @@ export default class WindowHitObject extends WindowBase {
             if (x > window.innerWidth) {
                 break;
             }
-            visibleTicks.push(forwardCursor.time);
+            visibleTicks.push({ time: forwardCursor.time, isMeasureStart: forwardCursor.mod.tick === 0 });
         }
         return visibleTicks;
     }
@@ -602,18 +600,25 @@ export default class WindowHitObject extends WindowBase {
         return nextCursor;
     }
 
-    createPrimaryBeatGuide(tickTime1000: number) {
+    createPrimaryBeatGuide(tickTime1000: number, isMeasureStart: boolean) {
         const x = calculateHitObjectX(findBpmAtTime(this.timingPoints, tickTime1000), tickTime1000, this.lastUpdated);
         if (!Number.isFinite(x)) {
             return new Graphics();
         }
         const guide = new Graphics();
-        guide.label = `PRIMARY_BEAT_GUIDE_${tickTime1000}`;
+        guide.label = `${isMeasureStart ? 'MEASURE' : 'PRIMARY_BEAT'}_GUIDE_${tickTime1000}`;
         const top = TIME_RULER_WINDOW_HEIGHT + HITOBJ_WINDOW_PADDING;
         const bottom = window.innerHeight - TIMING_WINDOW_HEIGHT - HITOBJ_WINDOW_PADDING;
-        guide.moveTo(x, top);
-        guide.lineTo(x, bottom);
-        guide.stroke({ width: 1, color: 0xffffff, alpha: 0.22 });
+        if (isMeasureStart) {
+            // Highlight every M-start vertical barline cleanly without text clutter
+            guide.moveTo(x, top).lineTo(x, bottom);
+            guide.stroke({ width: 5, color: 0xffffff, alpha: 0.1 });
+            guide.moveTo(x, top).lineTo(x, bottom);
+            guide.stroke({ width: 1.8, color: 0xffffff, alpha: 0.56 });
+        } else {
+            guide.moveTo(x, top).lineTo(x, bottom);
+            guide.stroke({ width: 1, color: 0xffffff, alpha: 0.16 });
+        }
         this.stage.addChildAt(guide, 2);
         return guide;
     }

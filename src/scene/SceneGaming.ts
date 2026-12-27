@@ -10,6 +10,7 @@ import WindowHitObject from '../window/WindowHitObject';
 import WindowTiming from '../window/WindowTiming';
 import WindowHitScore from '../window/WindowHitScore';
 import WindowKiaiVfx from '../window/WindowKiaiVfx';
+import WindowRankGauge from '../window/WindowRankGauge';
 import SceneBase from './SceneBase';
 import SceneMusicSelect from './SceneMusicSelect';
 import SceneScore from './SceneScore';
@@ -34,6 +35,7 @@ export default class SceneGaming extends SceneBase {
     hitScoreWindow!: WindowHitScore;
     hitObjectWindow!: WindowHitObject;
     kiaiVfx!: WindowKiaiVfx;
+    rankGaugeWindow!: WindowRankGauge;
     dimOverlay!: Graphics;
     scoreText!: Text;
     accuracyText!: Text;
@@ -139,9 +141,11 @@ export default class SceneGaming extends SceneBase {
         this.hitObjectWindow = new WindowHitObject(this.data);
         this.addWindow(this.hitObjectWindow);
 
-        // Judgement text & bottom timeline
+        // Judgement text, rank progress gauge & bottom timeline
         this.hitScoreWindow = new WindowHitScore();
         this.addWindow(this.hitScoreWindow);
+        this.rankGaugeWindow = new WindowRankGauge(this.data.hitObjects.length);
+        this.addWindow(this.rankGaugeWindow);
         this.timingWindow = new WindowTiming(0, this.data.duration);
         this.addWindow(this.timingWindow);
 
@@ -265,7 +269,7 @@ export default class SceneGaming extends SceneBase {
         }
     }
 
-    private triggerVisualHitFeedback(judgement: number, objectColor?: number, isBonus = false) {
+    private triggerVisualHitFeedback(judgement: number, objectColor?: number, isBonus = false, orbWeight = 1) {
         if (judgement <= 0) {
             return;
         }
@@ -275,6 +279,9 @@ export default class SceneGaming extends SceneBase {
             : (objectColor === 1 ? CYBER_THEME.amber : CYBER_THEME.emerald);
         this.hitObjectWindow.pulseJudgementRing(burstColor);
         this.kiaiVfx.triggerHitBurst(G.constant.JUDGEMENT_LINE_LEFT, activeY, burstColor, isBonus);
+        if (orbWeight > 0) {
+            this.rankGaugeWindow.launchHitOrb(G.constant.JUDGEMENT_LINE_LEFT, activeY, burstColor, orbWeight);
+        }
         this.comboPopScale = 1.24;
     }
 
@@ -308,52 +315,59 @@ export default class SceneGaming extends SceneBase {
         const kiaiState = this.kiaiVfx.getState();
 
         this.hitObjectWindow.update(time, kiaiState);
-        const gameplayInputEnabled = this.hitObjectWindow.canAcceptGameplayInput(time * 1000);
+        const hitObject = this.data.hitObjects[this.hitIndex] || null;
+        const imminentNote = hitObject !== null && Math.abs(time * 1000 - hitObject.pos1000) <= 160;
+        const gameplayInputEnabled = this.hitObjectWindow.canAcceptGameplayInput(time * 1000) || imminentNote;
         const hitInput = this.getHitInputState();
+        const isIncomingSlider = hitObject?.type === 1 && Math.abs(time * 1000 - hitObject.pos1000) <= 240;
+
         if (gameplayInputEnabled && hitInput.greenPressed) {
-            G.audio.playSE('se/hit-00.mp3');
+            G.audio.playHitSound(isIncomingSlider && hitObject?.color === 1 ? 'slider' : 'orange');
             this.hitObjectWindow.pulseJudgementRing(CYBER_THEME.amber);
         } else if (gameplayInputEnabled && hitInput.orangePressed) {
-            G.audio.playSE('se/hit-01.mp3');
+            G.audio.playHitSound(isIncomingSlider && hitObject?.color === 0 ? 'slider' : 'green');
             this.hitObjectWindow.pulseJudgementRing(CYBER_THEME.emerald);
         } else if (gameplayInputEnabled && hitInput.bonusPressed) {
-            G.audio.playSE('se/hit-00.mp3');
+            G.audio.playHitSound('bonus');
             this.hitObjectWindow.pulseJudgementRing(CYBER_THEME.bonusGold);
         }
 
-        const hitObject = this.data.hitObjects[this.hitIndex] || null;
-        const activeSliderObject = this.activeSliderIndex !== null ? this.data.hitObjects[this.activeSliderIndex] || null : null;
-        const sliderTailResult = activeSliderObject
-            ? judgeSliderTail(activeSliderObject, time, gameplayInputEnabled ? hitInput : {
-                ...hitInput,
-                greenPressed: false,
-                orangePressed: false,
-                greenReleased: false,
-                orangeReleased: false,
-                greenHeld: false,
-                orangeHeld: false,
-                bonusPressed: false,
-                notePressed: false,
-                anyPressed: false
-            })
-            : null;
-        if (sliderTailResult && this.activeSliderIndex !== null) {
-            this.hitObjectWindow.objectHit(this.activeSliderIndex, sliderTailResult.judgement);
-            this.hitScoreWindow.objectHit(sliderTailResult.judgement);
-            this.triggerVisualHitFeedback(sliderTailResult.judgement, activeSliderObject?.color, false);
-            this.updateRecords(Math.max(sliderTailResult.judgement, 0), sliderTailResult.type, Math.trunc(time * 1000));
-            if (sliderTailResult.consumeObject !== false) {
-                const sliderSprite = this.hitObjectWindow.hitObjectSpriteList[this.activeSliderIndex];
-                if (sliderSprite) {
-                    sliderSprite.hitDone = true;
-                }
-                this.hitIndex = this.activeSliderIndex + 1;
-                this.activeSliderIndex = null;
-            }
-        }
         if (this.activeSliderIndex !== null) {
+            const activeSliderObject = this.data.hitObjects[this.activeSliderIndex] || null;
+            const sliderTailResult = activeSliderObject
+                ? judgeSliderTail(activeSliderObject, time, gameplayInputEnabled ? hitInput : {
+                    ...hitInput,
+                    greenPressed: false,
+                    orangePressed: false,
+                    greenReleased: false,
+                    orangeReleased: false,
+                    greenHeld: false,
+                    orangeHeld: false,
+                    bonusPressed: false,
+                    notePressed: false,
+                    anyPressed: false
+                })
+                : null;
+            if (sliderTailResult) {
+                if (sliderTailResult.judgement > 0) {
+                    G.audio.playHitSound('sliderRelease');
+                }
+                this.hitObjectWindow.objectHit(this.activeSliderIndex, sliderTailResult.judgement);
+                this.hitScoreWindow.objectHit(sliderTailResult.judgement);
+                this.triggerVisualHitFeedback(sliderTailResult.judgement, activeSliderObject?.color, false, 0.5);
+                this.updateRecords(Math.max(sliderTailResult.judgement, 0), sliderTailResult.type, Math.trunc(time * 1000));
+                if (sliderTailResult.consumeObject !== false) {
+                    const sliderSprite = this.hitObjectWindow.hitObjectSpriteList[this.activeSliderIndex];
+                    if (sliderSprite) {
+                        sliderSprite.hitDone = true;
+                    }
+                    this.hitIndex = this.activeSliderIndex + 1;
+                    this.activeSliderIndex = null;
+                }
+            }
             this.updateTimingWindow(kiaiState.isKiai);
             this.hitScoreWindow.update();
+            this.rankGaugeWindow.update();
             this.updateHudReadout(kiaiState.isKiai);
             return;
         }
@@ -384,13 +398,14 @@ export default class SceneGaming extends SceneBase {
                 } : null
             });
             if (result.showFeedback !== false) {
-                if (hitObject.type === 1 && result.judgement > 0 && result.consumeObject === false) {
+                const isSliderHead = hitObject.type === 1 && result.judgement > 0 && result.consumeObject === false;
+                if (isSliderHead) {
                     this.hitObjectWindow.markSliderHeadHit(this.hitIndex);
                 } else {
                     this.hitObjectWindow.objectHit(this.hitIndex, result.judgement);
                 }
                 this.hitScoreWindow.objectHit(result.judgement, hitObject.type === 2 && result.judgement > 0 ? 'bonus' : undefined);
-                this.triggerVisualHitFeedback(result.judgement, hitObject.color, hitObject.type === 2);
+                this.triggerVisualHitFeedback(result.judgement, hitObject.color, hitObject.type === 2, isSliderHead ? 0.5 : 1);
             }
             this.updateRecords(Math.max(result.judgement, 0), result.type, Math.trunc(time * 1000), Boolean(result.preserveCombo));
             if (hitObject.type === 2) {
@@ -421,6 +436,7 @@ export default class SceneGaming extends SceneBase {
         }
         this.updateTimingWindow(kiaiState.isKiai);
         this.hitScoreWindow.update();
+        this.rankGaugeWindow.update();
         this.updateHudReadout(kiaiState.isKiai);
     }
 

@@ -1,9 +1,10 @@
 import G from '../Global';
 import type { HitObjectSprite } from '../types';
 
-const { HITOBJ_CIRCLE_RADIUS } = G.constant;
-
 export function animateHitObjectJudgement(sprite: HitObjectSprite, hitJudgement: number, circleDefaultScale: number) {
+    if (!sprite) {
+        return;
+    }
     const currentX = sprite.x;
     const currentY = sprite.y;
     sprite.hitDone = true;
@@ -12,20 +13,17 @@ export function animateHitObjectJudgement(sprite: HitObjectSprite, hitJudgement:
         G.animation.set(sprite, () => ({
             x: currentX,
             y: currentY,
-            transformScale: 3 * circleDefaultScale,
+            transformScale: 2.6 * circleDefaultScale,
             alpha: 0
-        }), 20, G.animation.EASE_OUT_QUAD);
-    } else if (hitJudgement === 0 || hitJudgement === -2) {
-        G.animation.set(sprite, (_w: number, _h: number, self: any) => ({
-            x: currentX - HITOBJ_CIRCLE_RADIUS * self.bpm1000 / 32000,
-            y: currentY,
-            alpha: 0
-        }), 20, G.animation.LINEAR);
-    } else if (hitJudgement === -1) {
+        }), 18, G.animation.EASE_OUT_QUAD);
+    } else {
+        // Miss: cleanly shrink & dissolve in place at the judgement zone instead of flying left
+        sprite.transformScale = circleDefaultScale;
         G.animation.set(sprite, () => ({
             x: currentX,
-            y: currentY + HITOBJ_CIRCLE_RADIUS * 1.5,
+            y: currentY,
+            transformScale: 0.62 * circleDefaultScale,
             alpha: 0
-        }), 20, G.animation.LINEAR);
+        }), 14, G.animation.EASE_OUT_QUAD);
     }
 }

@@ -25,10 +25,14 @@ function getCurrentSlider(scene: SceneEditorCommandTarget) {
 
 function playInsertSe(type: number, color?: number) {
     if (type === 2) {
-        G.audio.playSE('se/hit-00.mp3');
+        G.audio.playHitSound('bonus');
         return;
     }
-    G.audio.playSE(color === 0 ? 'se/hit-01.mp3' : 'se/hit-00.mp3');
+    if (type === 1) {
+        G.audio.playHitSound('slider');
+        return;
+    }
+    G.audio.playHitSound(color === 1 ? 'orange' : 'green');
 }
 
 function syncSceneTimeToObject(scene: SceneEditorCommandTarget, index: number) {
@@ -169,7 +173,7 @@ export function handleSceneEditorBeatmapCommands(scene: SceneEditorCommandTarget
         return false;
     }
     if (G.input.isPressed(G.input.D) || G.input.isPressed(G.input.K)) {
-        G.audio.playSE('se/hit-01.mp3');
+        G.audio.playHitSound('green');
         const command = createInsertHitObjectCommand(
             scene,
             { type: 0, color: 0 },
@@ -179,7 +183,7 @@ export function handleSceneEditorBeatmapCommands(scene: SceneEditorCommandTarget
         return true;
     }
     if (G.input.isPressed(G.input.F) || G.input.isPressed(G.input.J)) {
-        G.audio.playSE('se/hit-00.mp3');
+        G.audio.playHitSound('orange');
         const command = createInsertHitObjectCommand(
             scene,
             { type: 0, color: 1 },

@@ -125,7 +125,7 @@ export function judgeSliderTail(hitObject: HitObject, time: number, input: HitIn
         }
         return null;
     }
-    if (holdActive && context.delta1000 > 220) {
+    if (context.delta1000 > 220) {
         return {
             judgement: -2,
             type: '0',
