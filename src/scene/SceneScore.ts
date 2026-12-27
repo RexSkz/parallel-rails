@@ -1,9 +1,11 @@
 /**
- * Result scene
+ * Result scene (Cyber Transit)
  * @author Rex Zeng
  */
 
+import { Container, Graphics } from 'pixi.js';
 import G from '../Global';
+import { CYBER_THEME } from '../Theme';
 import SceneBase from './SceneBase';
 import SceneMusicSelect from './SceneMusicSelect';
 import type { MusicMeta, SceneDebugSnapshot } from '../types';
@@ -21,6 +23,15 @@ function getRank(score: number, totalObjects: number, hitResults: Record<string,
     return 'C';
 }
 
+const RANK_COLORS: Record<string, string> = {
+    SS: '#fde047',
+    S: '#67e8f9',
+    A: '#4ade80',
+    B: '#fb923c',
+    C: '#f87171',
+    'N/A': '#94a3b8'
+};
+
 export default class SceneScore extends SceneBase {
     static readonly sceneName = 'SceneScore';
     bgUrl: string;
@@ -30,6 +41,8 @@ export default class SceneScore extends SceneBase {
     score: number;
     combo: number;
     totalObjects: number;
+    dimOverlay!: Graphics;
+    unsubscribeBrightness: (() => void) | null;
 
     constructor(bgUrl: string, music: MusicMeta, scorePoints: Record<number, number>, hitResults: Record<string, number>, score: number, combo: number, totalObjects: number) {
         super();
@@ -40,6 +53,7 @@ export default class SceneScore extends SceneBase {
         this.score = score;
         this.combo = combo;
         this.totalObjects = totalObjects;
+        this.unsubscribeBrightness = null;
     }
 
     async onInitialize() {
@@ -57,65 +71,174 @@ export default class SceneScore extends SceneBase {
             position: 'center',
             size: 'cover'
         })));
-        this.stage.addChild(G.graphics.createRect({
+        this.dimOverlay = G.graphics.createRect({
             top: 0,
             left: 0,
             width: 9999,
             height: 9999,
-            background: 0x081018,
-            opacity: 0.72
-        }));
-
-        this.stage.addChild(G.graphics.createRect({
-            top: window.innerHeight * 0.5 - 290,
-            left: window.innerWidth * 0.5 - 430,
-            width: 860,
-            height: 580,
-            background: 0x0d1620,
-            borderWidth: 2,
-            borderColor: 0xffffff,
-            opacity: 0.82
-        }));
-
-        this.stage.addChild(G.graphics.createText('Result', { fontSize: 54, fill: '#f6fbff' }, { x: window.innerWidth * 0.5 - 390, y: window.innerHeight * 0.5 - 220 }));
-        this.stage.addChild(G.graphics.createText(`${this.music.artist} - ${this.music.name}`, { fontSize: 26, fill: '#c6d7e6' }, { x: window.innerWidth * 0.5 - 385, y: window.innerHeight * 0.5 - 155 }));
-
-        const rankText = G.graphics.createText(rank, { fontSize: 160, fill: '#8be0ff' }, { x: 0, y: 0 });
-        rankText.x = window.innerWidth * 0.5 + 360 - rankText.width;
-        rankText.y = window.innerHeight * 0.5 - 220;
-        this.stage.addChild(rankText);
-        this.stage.addChild(G.graphics.createText(`Score\n${this.score.toString().padStart(7, '0')}`, { fontSize: 34, fill: '#ffffff' }, { x: window.innerWidth * 0.5 - 385, y: window.innerHeight * 0.5 - 70 }));
-        this.stage.addChild(G.graphics.createText(`Max Combo\n${this.combo}`, { fontSize: 32, fill: '#ffd27a' }, { x: window.innerWidth * 0.5 - 385, y: window.innerHeight * 0.5 + 45 }));
-        this.stage.addChild(G.graphics.createText(`Accuracy\n${accuracyBase.toFixed(2)}%`, { fontSize: 32, fill: '#9ff0b0' }, { x: window.innerWidth * 0.5 - 120, y: window.innerHeight * 0.5 + 45 }));
-
-        const buckets = [
-            ['Perfect+', this.hitResults['300g'] || 0, '#ffe082'],
-            ['Perfect', this.hitResults['300'] || 0, '#ffca28'],
-            ['Great', this.hitResults['200'] || 0, '#26c6da'],
-            ['Good', this.hitResults['100'] || 0, '#42a5f5'],
-            ['Normal', this.hitResults['50'] || 0, '#b0bec5'],
-            ['Miss', (this.hitResults['0'] || 0) + (this.hitResults['-1'] || 0) + (this.hitResults['-2'] || 0), '#ef5350']
-        ];
-
-        buckets.forEach(([label, value, color], index) => {
-            this.stage.addChild(G.graphics.createText(`${label}  ${value}`, { fontSize: 28, fill: String(color) }, {
-                x: window.innerWidth * 0.5 + 110,
-                y: window.innerHeight * 0.5 - 20 + index * 52
-            }));
+            background: CYBER_THEME.bgDeep,
+            opacity: G.settings.getBgDimAlpha()
+        });
+        this.stage.addChild(this.dimOverlay);
+        this.unsubscribeBrightness = G.settings.onBrightnessChange((_b, dimAlpha) => {
+            this.dimOverlay.alpha = dimAlpha;
         });
 
-        this.stage.addChild(G.graphics.createText('Press ESC or ENTER to return to music select.', { fontSize: 22, fill: '#d7e4f0' }, {
-            x: window.innerWidth * 0.5 - 390,
-            y: window.innerHeight * 0.5 + 250
+        const cardW = 860;
+        const cardH = 540;
+        const card = new Container();
+        card.label = 'SCORE_RESULT_CARD';
+
+        const bg = new Graphics();
+        bg.roundRect(0, 0, cardW, cardH, 16);
+        bg.fill({ color: CYBER_THEME.panelBg, alpha: 0.86 });
+        bg.stroke({ width: 1.5, color: CYBER_THEME.panelBorder, alpha: 0.55 });
+        bg.roundRect(28, 0, cardW - 56, 2.5, 2).fill({ color: CYBER_THEME.railCyan, alpha: 0.92 });
+        card.addChild(bg);
+
+        card.addChild(G.graphics.createText('SESSION COMPLETE // TRANSIT RESULT', {
+            fontFamily: CYBER_THEME.fontMono,
+            fontSize: 11.5,
+            fontWeight: '700',
+            letterSpacing: 2,
+            fill: CYBER_THEME.textCyan
+        }, { x: 36, y: 26 }));
+
+        card.addChild(G.graphics.createText(`${this.music.artist} - ${this.music.name}`, {
+            fontFamily: CYBER_THEME.fontSans,
+            fontSize: 28,
+            fontWeight: '700',
+            fill: CYBER_THEME.textPrimary
+        }, { x: 36, y: 50 }));
+
+        // Rank badge
+        const rankText = G.graphics.createText(rank, {
+            fontFamily: CYBER_THEME.fontSans,
+            fontSize: 132,
+            fontWeight: '800',
+            fill: RANK_COLORS[rank] || CYBER_THEME.textCyan
+        }, { x: 0, y: 20 });
+        rankText.x = cardW - 44 - rankText.width;
+        card.addChild(rankText);
+
+        // Stat tiles on left
+        const statTiles: Array<[string, string, string]> = [
+            ['FINAL SCORE', this.score.toString().padStart(7, '0'), CYBER_THEME.textPrimary],
+            ['MAX COMBO', `${this.combo}x`, CYBER_THEME.textGold],
+            ['ACCURACY', `${accuracyBase.toFixed(2)}%`, CYBER_THEME.textEmerald]
+        ];
+        statTiles.forEach(([label, value, color], idx) => {
+            const tileY = 128 + idx * 102;
+            const tile = new Graphics();
+            tile.roundRect(36, tileY, 370, 84, 10);
+            tile.fill({ color: CYBER_THEME.panelBgAlt, alpha: 0.85 });
+            tile.stroke({ width: 1, color: CYBER_THEME.panelBorderMuted, alpha: 0.85 });
+            card.addChild(tile);
+
+            card.addChild(G.graphics.createText(label, {
+                fontFamily: CYBER_THEME.fontMono,
+                fontSize: 11,
+                letterSpacing: 1.5,
+                fill: CYBER_THEME.textMuted
+            }, { x: 54, y: tileY + 14 }));
+
+            card.addChild(G.graphics.createText(value, {
+                fontFamily: CYBER_THEME.fontMono,
+                fontSize: 30,
+                fontWeight: '700',
+                fill: color
+            }, { x: 54, y: tileY + 34 }));
+        });
+
+        // Judgement breakdown on right
+        const buckets: Array<[string, number, string, number]> = [
+            ['PERFECT+', this.hitResults['300g'] || 0, '#fde047', 0xfde047],
+            ['PERFECT', this.hitResults['300'] || 0, '#67e8f9', 0x67e8f9],
+            ['GREAT', this.hitResults['200'] || 0, '#34d399', 0x34d399],
+            ['GOOD', this.hitResults['100'] || 0, '#38bdf8', 0x38bdf8],
+            ['NORMAL', this.hitResults['50'] || 0, '#94a3b8', 0x94a3b8],
+            ['MISS', (this.hitResults['0'] || 0) + (this.hitResults['-1'] || 0) + (this.hitResults['-2'] || 0), '#f87171', 0xf87171]
+        ];
+
+        const maxBucket = Math.max(1, ...buckets.map(([, v]) => v));
+        buckets.forEach(([label, value, color, hex], index) => {
+            const rowY = 188 + index * 46;
+            const rowX = 444;
+            const barW = 376;
+
+            const bar = new Graphics();
+            bar.roundRect(rowX, rowY + 24, barW, 5, 3).fill({ color: 0xffffff, alpha: 0.1 });
+            if (value > 0) {
+                bar.roundRect(rowX, rowY + 24, Math.max(6, barW * (value / maxBucket)), 5, 3).fill({ color: hex, alpha: 0.88 });
+            }
+            card.addChild(bar);
+
+            card.addChild(G.graphics.createText(label, {
+                fontFamily: CYBER_THEME.fontMono,
+                fontSize: 13,
+                fontWeight: '700',
+                fill: color
+            }, { x: rowX, y: rowY }));
+
+            const valText = G.graphics.createText(String(value), {
+                fontFamily: CYBER_THEME.fontMono,
+                fontSize: 15,
+                fontWeight: '700',
+                fill: CYBER_THEME.textPrimary
+            }, { x: 0, y: rowY - 1 });
+            valText.x = rowX + barW - valText.width;
+            card.addChild(valText);
+        });
+
+        // Clickable return button
+        const returnBtn = new Container();
+        returnBtn.label = 'BTN_RETURN_SELECT';
+        returnBtn.x = 36;
+        returnBtn.y = cardH - 68;
+        returnBtn.eventMode = 'static';
+        returnBtn.cursor = 'pointer';
+        const retBg = new Graphics();
+        retBg.roundRect(0, 0, cardW - 72, 42, 10);
+        retBg.fill({ color: CYBER_THEME.railCyan, alpha: 0.18 });
+        retBg.stroke({ width: 1.4, color: CYBER_THEME.railCyan, alpha: 0.85 });
+        returnBtn.addChild(retBg);
+        const retText = G.graphics.createText('RETURN TO TRANSIT TERMINAL  [ESC / ENTER]', {
+            fontFamily: CYBER_THEME.fontMono,
+            fontSize: 13,
+            fontWeight: '700',
+            letterSpacing: 1.2,
+            fill: CYBER_THEME.textPrimary
+        }, { x: 0, y: 13 });
+        retText.x = (cardW - 72 - retText.width) * 0.5;
+        returnBtn.addChild(retText);
+        returnBtn.on('pointertap', () => this.returnToSelect());
+        card.addChild(returnBtn);
+
+        G.graphics.setPosition(card, (w: number, h: number) => ({
+            x: 0.5 * (w - cardW),
+            y: 0.5 * (h - cardH)
         }));
+        this.stage.addChild(card);
+    }
+
+    private returnToSelect() {
+        if (G.scene !== this) {
+            return;
+        }
+        G.audio.playSE('se/menu-back.mp3');
+        G.mode = 'play';
+        G.scene = new SceneMusicSelect();
     }
 
     update() {
         if (G.input.isPressed(G.input.ESC) || G.input.isPressed(G.input.ENTER)) {
-            G.audio.playSE('se/menu-back.mp3');
-            G.mode = 'play';
-            G.scene = new SceneMusicSelect();
+            this.returnToSelect();
         }
+    }
+
+    onTerminate() {
+        this.unsubscribeBrightness?.();
+        this.unsubscribeBrightness = null;
     }
 
     debugSnapshot(): SceneDebugSnapshot {

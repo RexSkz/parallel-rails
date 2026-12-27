@@ -1,5 +1,6 @@
-import { Container, Graphics, TilingSprite } from 'pixi.js';
+import { Container, Graphics, Text } from 'pixi.js';
 import G from '../Global';
+import { CYBER_THEME } from '../Theme';
 import type { HitObject, HitObjectSprite } from '../types';
 import { calculateHitObjectX } from './WindowHitObjectLayout';
 
@@ -11,11 +12,40 @@ type RenderContext = {
     defaultRailY: (height: number) => number;
 };
 
-const BONUS_RADIUS = HITOBJ_CIRCLE_RADIUS * 0.5;
-const BONUS_RING_WIDTH = HITOBJ_CIRCLE_RADIUS * 0.1;
-const BONUS_GAP = HITOBJ_CIRCLE_RADIUS * 0.3;
-const SLIDER_BORDER_COLOR = 0xffffff;
-const SLIDER_BORDER_WIDTH = 2;
+type NotePalette = {
+    glow: number;
+    core: number;
+    ring: number;
+    inner: number;
+    stream: number;
+};
+
+const ORANGE_PALETTE: NotePalette = {
+    glow: CYBER_THEME.amber,
+    core: CYBER_THEME.amberDark,
+    ring: CYBER_THEME.amber,
+    inner: CYBER_THEME.amberBright,
+    stream: 0xfed7aa
+};
+
+const GREEN_PALETTE: NotePalette = {
+    glow: CYBER_THEME.emerald,
+    core: CYBER_THEME.emeraldDark,
+    ring: CYBER_THEME.emerald,
+    inner: CYBER_THEME.emeraldBright,
+    stream: 0xa7f3d0
+};
+
+const BONUS_RADIUS = HITOBJ_CIRCLE_RADIUS * 0.72;
+
+export function getNotePalette(color?: number): NotePalette {
+    // color === 0 -> Orange (D / K), color === 1 -> Green (F / J)
+    return color === 1 ? GREEN_PALETTE : ORANGE_PALETTE;
+}
+
+function getPaletteFromColorPath(colorPath: string): NotePalette {
+    return colorPath.includes('green') ? GREEN_PALETTE : ORANGE_PALETTE;
+}
 
 function createBaseContainer(obj: HitObject, bpm1000: number, context: RenderContext, labelPrefix: string): HitObjectSprite {
     const positionX = calculateHitObjectX(bpm1000, obj.pos1000, context.lastUpdated);
@@ -32,16 +62,29 @@ function createBaseContainer(obj: HitObject, bpm1000: number, context: RenderCon
     return container;
 }
 
-function createCircleBody(colorPath: string): Container {
+function createCircleBody(palette: NotePalette, labelSuffix: string): Container {
     const body = new Container();
-    const circle = G.graphics.createImage(colorPath, { x: 0, y: 0 }) as Container;
-    circle.label = `BODY_${colorPath}`;
-    circle.width = HITOBJ_CIRCLE_RADIUS * 2;
-    circle.height = HITOBJ_CIRCLE_RADIUS * 2;
-    circle.pivot.set(0, 0);
-    circle.x = 0;
-    circle.y = 0;
-    body.addChild(circle);
+    body.label = `BODY_${labelSuffix}`;
+    const r = HITOBJ_CIRCLE_RADIUS;
+    const g = new Graphics();
+
+    // Outer ambient glow
+    g.circle(r, r, r + 6).fill({ color: palette.glow, alpha: 0.16 });
+    g.circle(r, r, r + 2.5).fill({ color: palette.glow, alpha: 0.28 });
+
+    // Frosted dark core fill
+    g.circle(r, r, r - 1).fill({ color: palette.core, alpha: 0.9 });
+    // Luminous inner gradient feel
+    g.circle(r, r, r * 0.68).fill({ color: palette.ring, alpha: 0.42 });
+
+    // Primary neon outer ring
+    g.circle(r, r, r - 1.5).stroke({ width: 3.2, color: palette.ring, alpha: 0.98 });
+    // Crisp bright inner rim
+    g.circle(r, r, r * 0.62).stroke({ width: 1.5, color: palette.inner, alpha: 0.85 });
+    // Specular core dot
+    g.circle(r, r, r * 0.16).fill({ color: 0xffffff, alpha: 0.92 });
+
+    body.addChild(g);
     return body;
 }
 
@@ -50,32 +93,26 @@ export function populateSliderMiddle(middle: Container, colorPath: string, width
     for (const child of children) {
         child.destroy();
     }
-    const texture = G.resource.graphics(`${colorPath}_SLIDER_MIDDLE`);
-    if (!texture) {
-        const fallback = new Graphics();
-        fallback.rect(0, -HITOBJ_CIRCLE_RADIUS, width, HITOBJ_CIRCLE_RADIUS * 2);
-        fallback.fill(SLIDER_BORDER_COLOR);
-        middle.addChild(fallback);
-        return;
-    }
-    const fillWidth = Math.max(width - SLIDER_BORDER_WIDTH * 2, 1);
-    const fill = new TilingSprite({
-        texture,
-        width: fillWidth,
-        height: HITOBJ_CIRCLE_RADIUS * 2
-    });
-    fill.label = 'SLIDER_MIDDLE_FILL';
-    fill.anchor.set(0, 0.5);
-    fill.x = SLIDER_BORDER_WIDTH;
-    fill.y = 0;
-    fill.tileScale.set((HITOBJ_CIRCLE_RADIUS * 2) / texture.width, (HITOBJ_CIRCLE_RADIUS * 2) / texture.height);
-    const topBorder = new Graphics();
-    topBorder.rect(0, -HITOBJ_CIRCLE_RADIUS, width, SLIDER_BORDER_WIDTH).fill(0xffffff);
-    const bottomBorder = new Graphics();
-    bottomBorder.rect(0, HITOBJ_CIRCLE_RADIUS - SLIDER_BORDER_WIDTH, width, SLIDER_BORDER_WIDTH).fill(0xffffff);
-    middle.addChild(fill);
-    middle.addChild(topBorder);
-    middle.addChild(bottomBorder);
+    const safeWidth = Math.max(width, 2);
+    const palette = getPaletteFromColorPath(colorPath);
+    const r = HITOBJ_CIRCLE_RADIUS;
+    const g = new Graphics();
+
+    // Soft outer glow
+    g.rect(0, -r - 3, safeWidth, (r + 3) * 2).fill({ color: palette.glow, alpha: 0.14 });
+    // Translucent dark body
+    g.rect(0, -r + 2, safeWidth, (r - 2) * 2).fill({ color: palette.core, alpha: 0.72 });
+    // Center energy conduit
+    g.rect(0, -r * 0.34, safeWidth, r * 0.68).fill({ color: palette.ring, alpha: 0.34 });
+    g.rect(0, -1.5, safeWidth, 3).fill({ color: palette.stream, alpha: 0.8 });
+
+    // Top & bottom neon rails
+    g.rect(0, -r + 1, safeWidth, 2.5).fill({ color: palette.ring, alpha: 0.96 });
+    g.rect(0, r - 3.5, safeWidth, 2.5).fill({ color: palette.ring, alpha: 0.96 });
+    g.rect(0, -r + 3.5, safeWidth, 1).fill({ color: palette.inner, alpha: 0.65 });
+    g.rect(0, r - 4.5, safeWidth, 1).fill({ color: palette.inner, alpha: 0.65 });
+
+    middle.addChild(g);
 }
 
 function createSliderMiddle(colorPath: string, width: number): Container {
@@ -87,15 +124,17 @@ function createSliderMiddle(colorPath: string, width: number): Container {
 
 function createCircleHitObject(obj: HitObject, bpm1000: number, context: RenderContext): HitObjectSprite {
     const sprite = createBaseContainer(obj, bpm1000, context, 'CIRCLE');
-    sprite.addChild(createCircleBody(context.colors[obj.color ?? 0]));
+    const palette = getNotePalette(obj.color);
+    sprite.addChild(createCircleBody(palette, obj.color === 1 ? 'green' : 'orange'));
     return sprite;
 }
 
 function createSliderHitObject(obj: HitObject, bpm1000: number, context: RenderContext): HitObjectSprite {
     const slider = createBaseContainer(obj, bpm1000, context, 'SLIDER');
-    const colorPath = context.colors[obj.color ?? 0];
-    const body = createCircleBody(colorPath);
-    const endCap = createCircleBody(colorPath);
+    const palette = getNotePalette(obj.color);
+    const colorPath = obj.color === 1 ? 'green' : 'orange';
+    const body = createCircleBody(palette, `${colorPath}_head`);
+    const endCap = createCircleBody(palette, `${colorPath}_tail`);
     const tailTime1000 = obj.pos1000 + (obj.last || 0);
     const tailPositionX = calculateHitObjectX(bpm1000, tailTime1000, context.lastUpdated);
     const length = Math.max(HITOBJ_CIRCLE_RADIUS * 2, tailPositionX - slider.x);
@@ -104,7 +143,6 @@ function createSliderHitObject(obj: HitObject, bpm1000: number, context: RenderC
     bar.x = HITOBJ_CIRCLE_RADIUS;
     bar.y = HITOBJ_CIRCLE_RADIUS;
     endCap.x = length;
-    slider.width = length;
     slider.addChild(bar);
     slider.addChild(body);
     slider.addChild(endCap);
@@ -113,18 +151,38 @@ function createSliderHitObject(obj: HitObject, bpm1000: number, context: RenderC
 
 function createBonusHitObject(obj: HitObject, bpm1000: number, context: RenderContext): HitObjectSprite {
     const bonus = createBaseContainer(obj, bpm1000, context, 'BONUS');
-    const outerRadius = BONUS_RADIUS;
-    const fillRadius = Math.max(outerRadius - BONUS_GAP - BONUS_RING_WIDTH, outerRadius * 0.15);
-    const ring = new Graphics();
-    ring.label = `BONUS_RING_${obj.pos1000}`;
-    ring.circle(0, 0, outerRadius - BONUS_RING_WIDTH * 0.5);
-    ring.stroke({ width: BONUS_RING_WIDTH, color: 0xe2c84f, alpha: 1 });
-    const fill = new Graphics();
-    fill.label = `BONUS_FILL_${obj.pos1000}`;
-    fill.circle(0, 0, fillRadius);
-    fill.fill(0xe2c84f);
-    bonus.addChild(ring);
-    bonus.addChild(fill);
+    const r = BONUS_RADIUS;
+
+    const diamond = new Graphics();
+    diamond.label = `BONUS_DIAMOND_${obj.pos1000}`;
+    // Outer golden halo
+    diamond.poly([0, -(r + 8), r + 8, 0, 0, r + 8, -(r + 8), 0]).fill({ color: CYBER_THEME.bonusGold, alpha: 0.18 });
+    diamond.poly([0, -(r + 3), r + 3, 0, 0, r + 3, -(r + 3), 0]).fill({ color: CYBER_THEME.bonusGold, alpha: 0.3 });
+    // Dark amber core
+    diamond.poly([0, -r, r, 0, 0, r, -r, 0]).fill({ color: 0x422006, alpha: 0.92 });
+    // Crisp golden border
+    diamond.poly([0, -r, r, 0, 0, r, -r, 0]).stroke({ width: 2.8, color: CYBER_THEME.bonusGold, alpha: 1 });
+    // Inner glowing diamond
+    const innerR = r * 0.52;
+    diamond.poly([0, -innerR, innerR, 0, 0, innerR, -innerR, 0]).fill({ color: CYBER_THEME.bonusGoldBright, alpha: 0.92 });
+
+    const tag = new Text({
+        text: 'BONUS',
+        style: {
+            fontFamily: CYBER_THEME.fontMono,
+            fontSize: 9,
+            fontWeight: '700',
+            fill: CYBER_THEME.textGold,
+            letterSpacing: 1
+        }
+    });
+    tag.label = `BONUS_TAG_${obj.pos1000}`;
+    tag.anchor.set(0.5, 0);
+    tag.x = 0;
+    tag.y = r + 5;
+
+    bonus.addChild(diamond);
+    bonus.addChild(tag);
     bonus.pivot.set(0, 0);
     return bonus;
 }

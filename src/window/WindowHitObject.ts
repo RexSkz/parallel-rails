@@ -5,8 +5,10 @@
 
 import { Container, Graphics, Text } from 'pixi.js';
 import G from '../Global';
+import { CYBER_THEME } from '../Theme';
 import type { BeatmapData, HitObject, HitObjectSprite, TickCursor, TimingPoint } from '../types';
 import WindowBase from './WindowBase';
+import type { KiaiVisualState } from './WindowKiaiVfx';
 import {
     calculateEditorGhostProgress,
     calculateHitObjectX,
@@ -29,7 +31,7 @@ const {
     TIME_RULER_WINDOW_HEIGHT
 } = G.constant;
 
-const BONUS_RADIUS = HITOBJ_CIRCLE_RADIUS * 0.5;
+const BONUS_RADIUS = HITOBJ_CIRCLE_RADIUS * 0.72;
 
 type RailSwitchState = {
     startTime1000: number;
@@ -40,6 +42,7 @@ type RailSwitchState = {
 
 type RailGuideDefinition = {
     sprite: Graphics;
+    indexLabel: Text;
     railIndex: number;
 };
 
@@ -72,6 +75,11 @@ export default class WindowHitObject extends WindowBase {
     editableHighlight: EditableHighlight;
     primaryBeatGuides: Graphics[];
     currentMode: string;
+    judgementLine: Graphics;
+    judgementRing: Graphics;
+    ringPulse: number;
+    ringPulseColor: number;
+    kiaiState: KiaiVisualState;
 
     constructor(data: BeatmapData) {
         super();
@@ -82,8 +90,8 @@ export default class WindowHitObject extends WindowBase {
         this.currentIndex = 0;
         this.lastUpdated = 0;
         this.colors = {
-            0: 'graphics/hit-circle-green.png',
-            1: 'graphics/hit-circle-orange.png'
+            0: 'orange',
+            1: 'green'
         };
         this.currentRailIndex = 0;
         this.railSwitchState = null;
@@ -96,20 +104,33 @@ export default class WindowHitObject extends WindowBase {
         };
         this.primaryBeatGuides = [];
         this.currentMode = 'hitObject';
-        const line = new Graphics();
-        line.label = 'LINE_JUDGEMENT';
-        line.moveTo(0, 0);
-        line.lineTo(0, window.innerHeight - TIME_RULER_WINDOW_HEIGHT - (TIMING_WINDOW_HEIGHT + HITOBJ_WINDOW_PADDING) * 2);
-        line.stroke({ width: 2, color: 0xffffff, alpha: 1 });
-        line.x = JUDGEMENT_LINE_LEFT;
-        line.y = TIME_RULER_WINDOW_HEIGHT + HITOBJ_WINDOW_PADDING;
-        G.graphics.setPosition(line, (_w: number, h: number) => ({
-            height: h - TIME_RULER_WINDOW_HEIGHT - (TIMING_WINDOW_HEIGHT + HITOBJ_WINDOW_PADDING) * 2
-        }));
-        this.stage.addChild(line);
+        this.ringPulse = 0;
+        this.ringPulseColor = CYBER_THEME.railCyan;
+        this.kiaiState = {
+            isKiai: false,
+            intensity: 0,
+            beatPhase: 0,
+            beatPulse: 0,
+            downbeatPulse: 0
+        };
+
+        this.judgementLine = new Graphics();
+        this.judgementLine.label = 'LINE_JUDGEMENT';
+        this.stage.addChild(this.judgementLine);
+
+        this.judgementRing = new Graphics();
+        this.judgementRing.label = 'RING_JUDGEMENT';
+        this.stage.addChild(this.judgementRing);
+
         this.editableHighlight.frame.label = 'EDITABLE_HITOBJECT_FRAME';
         this.stage.addChild(this.editableHighlight.frame);
         this.initObjects();
+        this.repaintJudgementZone();
+    }
+
+    pulseJudgementRing(color: number = CYBER_THEME.railCyan) {
+        this.ringPulse = 1;
+        this.ringPulseColor = color;
     }
 
     initObjects() {
@@ -126,6 +147,7 @@ export default class WindowHitObject extends WindowBase {
             this.hitObjectStage.addChild(hitObj);
             this.hitObjectStage.setChildIndex(hitObj, 0);
             this.attachBonusEditorLabel(obj, hitObj, Number(objIndex));
+            this.attachBonusDurationGuide(obj, Number(objIndex));
         }
         this.refreshRailIndices();
         this.refreshAllObjectPositions(this.lastUpdated);
@@ -134,7 +156,9 @@ export default class WindowHitObject extends WindowBase {
     drawRailGuides() {
         for (const guide of this.railGuideLines) {
             this.stage.removeChild(guide.sprite);
+            this.stage.removeChild(guide.indexLabel);
             guide.sprite.destroy();
+            guide.indexLabel.destroy();
         }
         this.railGuideLines = [];
         const renderedRailIndex = this.getRenderedRailIndex(this.lastUpdated);
@@ -144,16 +168,30 @@ export default class WindowHitObject extends WindowBase {
             const railIndex = centerWorldRailIndex + offset;
             const guide = new Graphics();
             guide.label = `RAIL_GUIDE_${railIndex}`;
-            G.graphics.setPosition(guide, (_w: number, h: number) => ({
-                x: 0,
-                y: this.getRailY(railIndex - this.getRenderedRailIndex(this.lastUpdated), h)
-            }));
-            this.railGuideLines.push({ sprite: guide, railIndex });
+            const indexLabel = new Text({
+                text: '',
+                style: {
+                    fontFamily: CYBER_THEME.fontMono,
+                    fontSize: 10,
+                    fill: CYBER_THEME.textMuted
+                }
+            });
+            indexLabel.label = `RAIL_IDX_${railIndex}`;
+            indexLabel.anchor.set(0, 0.5);
+            this.railGuideLines.push({ sprite: guide, indexLabel, railIndex });
             this.stage.addChildAt(guide, 1);
+            this.stage.addChildAt(indexLabel, 2);
         }
     }
 
-    update(time: number) {
+    update(time: number, kiaiState?: KiaiVisualState) {
+        if (kiaiState) {
+            this.kiaiState = kiaiState;
+        }
+        this.ringPulse *= 0.82;
+        if (this.ringPulse < 0.01) {
+            this.ringPulse = 0;
+        }
         const time1000 = time * 1000;
         this.syncRailStateToTime(time1000);
         if (time1000 > this.lastUpdated) {
@@ -170,6 +208,7 @@ export default class WindowHitObject extends WindowBase {
             this.currentIndex = rewindHitObjectCursor(this.hitObjects, this.currentIndex, time1000);
         }
         this.repaintRailGuides();
+        this.repaintJudgementZone();
         this.repaintEditableHighlight();
         this.repaintPrimaryBeatGuides();
     }
@@ -218,44 +257,110 @@ export default class WindowHitObject extends WindowBase {
     }
 
     repaintRailGuides() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
         const renderedRailIndex = this.getRenderedRailIndex(this.lastUpdated);
-        const centerWorldRailIndex = Math.round(renderedRailIndex);
-        const visibleCount = Math.ceil(window.innerHeight / RAIL_MARGIN) + 4;
+        const visibleCount = Math.ceil(h / RAIL_MARGIN) + 4;
         if (this.railGuideLines.length !== visibleCount * 2 + 1) {
             this.drawRailGuides();
         }
+        const kiaiIntensity = this.kiaiState.intensity;
+        const beatPulse = this.kiaiState.beatPulse;
+        const downbeatPulse = this.kiaiState.downbeatPulse;
+
         for (const guide of this.railGuideLines) {
-            const distance = Math.abs(guide.railIndex - renderedRailIndex);
-            const alpha = Math.max(0.08, 1 - distance / 4.5);
-            const highlight = Math.max(0, 1 - Math.pow(distance / 1.35, 2));
+            const relIndex = guide.railIndex - renderedRailIndex;
+            const distance = Math.abs(relIndex);
+            const alpha = Math.max(0.06, 1 - distance / 4.2);
+            const highlight = Math.max(0, 1 - Math.pow(distance / 1.25, 2));
+            const y = this.getRailY(relIndex, h);
+
             guide.sprite.clear();
-            guide.sprite.moveTo(0, 0);
-            guide.sprite.lineTo(window.innerWidth, 0);
-            if (highlight > 0.01) {
-                guide.sprite.stroke({ width: 10, color: 0xffffff, alpha: 0.06 * highlight });
-                guide.sprite.moveTo(0, 0);
-                guide.sprite.lineTo(window.innerWidth, 0);
-                guide.sprite.stroke({ width: 4, color: 0xffffff, alpha: 0.16 * highlight });
-                guide.sprite.moveTo(0, 0);
-                guide.sprite.lineTo(window.innerWidth, 0);
-                guide.sprite.stroke({ width: 1.5, color: 0xffffff, alpha: Math.min(1, alpha + 0.18 * highlight) });
-            } else if (distance < 1.8) {
-                guide.sprite.stroke({ width: 6, color: 0xffffff, alpha: 0.05 });
-                guide.sprite.moveTo(0, 0);
-                guide.sprite.lineTo(window.innerWidth, 0);
-                guide.sprite.stroke({ width: 1.5, color: 0xffffff, alpha: 1 });
+            guide.sprite.x = 0;
+            guide.sprite.y = y;
+            guide.sprite.alpha = alpha;
+
+            if (highlight > 0.02) {
+                const kiaiBoost = kiaiIntensity * (0.25 + beatPulse * 0.45);
+                const haloColor = downbeatPulse > 0.3 && kiaiIntensity > 0.2 ? CYBER_THEME.kiaiGold : CYBER_THEME.railCyan;
+                // Wide ambient magnetic conduit glow
+                guide.sprite.moveTo(0, 0).lineTo(w, 0);
+                guide.sprite.stroke({ width: 16 + kiaiBoost * 10, color: haloColor, alpha: (0.07 + kiaiBoost * 0.08) * highlight });
+                guide.sprite.moveTo(0, 0).lineTo(w, 0);
+                guide.sprite.stroke({ width: 6 + kiaiBoost * 3, color: CYBER_THEME.railCyan, alpha: (0.2 + kiaiBoost * 0.18) * highlight });
+                guide.sprite.moveTo(0, 0).lineTo(w, 0);
+                guide.sprite.stroke({ width: 2, color: CYBER_THEME.railWhite, alpha: Math.min(1, 0.85 + 0.15 * highlight) });
             } else {
-                guide.sprite.stroke({ width: 4, color: 0xffffff, alpha: 0.03 });
-                guide.sprite.moveTo(0, 0);
-                guide.sprite.lineTo(window.innerWidth, 0);
-                guide.sprite.stroke({ width: 1, color: 0xffffff, alpha: 1 });
+                const railColor = distance < 1.8 ? CYBER_THEME.railCyan : 0x94a3b8;
+                guide.sprite.moveTo(0, 0).lineTo(w, 0);
+                guide.sprite.stroke({ width: distance < 1.8 ? 1.4 : 1, color: railColor, alpha: distance < 1.8 ? 0.36 : 0.22 });
+                // Subtle station tick marks along inactive rails
+                for (let tx = JUDGEMENT_LINE_LEFT + 120; tx < w - 40; tx += 120) {
+                    guide.sprite.moveTo(tx, -3).lineTo(tx, 3);
+                }
+                guide.sprite.stroke({ width: 1, color: railColor, alpha: 0.24 });
             }
-            G.graphics.setPosition(guide.sprite, (_w: number, h: number) => ({
-                x: 0,
-                y: this.getRailY(guide.railIndex - renderedRailIndex, h),
-                alpha
-            }));
+
+            // Left-margin relative rail indicator (+2, +1, 0, -1, -2)
+            const roundedRel = Math.round(relIndex);
+            const showLabel = Math.abs(roundedRel) <= 3 && y > TIME_RULER_WINDOW_HEIGHT + 16 && y < h - TIMING_WINDOW_HEIGHT - 24;
+            guide.indexLabel.visible = showLabel;
+            if (showLabel) {
+                guide.indexLabel.text = roundedRel === 0 ? '00' : (roundedRel > 0 ? `+${roundedRel}` : `${roundedRel}`);
+                guide.indexLabel.x = 18;
+                guide.indexLabel.y = y;
+                guide.indexLabel.alpha = highlight > 0.3 ? 0.9 : Math.max(0.2, alpha * 0.55);
+                guide.indexLabel.style.fill = highlight > 0.3 ? CYBER_THEME.textCyan : CYBER_THEME.textMuted;
+            }
         }
+    }
+
+    repaintJudgementZone() {
+        const h = window.innerHeight;
+        const top = TIME_RULER_WINDOW_HEIGHT + HITOBJ_WINDOW_PADDING;
+        const bottom = h - TIMING_WINDOW_HEIGHT - HITOBJ_WINDOW_PADDING * 1.4;
+        const activeY = this.getRailY(0, h);
+        const kiaiBoost = this.kiaiState.intensity * (0.25 + this.kiaiState.beatPulse * 0.55);
+        const lineColor = this.kiaiState.downbeatPulse > 0.3 && this.kiaiState.intensity > 0.2
+            ? CYBER_THEME.kiaiGold
+            : CYBER_THEME.railCyan;
+
+        // Vertical glowing judgement line
+        this.judgementLine.clear();
+        this.judgementLine.moveTo(JUDGEMENT_LINE_LEFT, top).lineTo(JUDGEMENT_LINE_LEFT, bottom);
+        this.judgementLine.stroke({ width: 8 + kiaiBoost * 4, color: lineColor, alpha: 0.14 + kiaiBoost * 0.12 });
+        this.judgementLine.moveTo(JUDGEMENT_LINE_LEFT, top).lineTo(JUDGEMENT_LINE_LEFT, bottom);
+        this.judgementLine.stroke({ width: 2, color: CYBER_THEME.railWhite, alpha: 0.92 });
+
+        // Concentric magnetic target ring on active rail
+        const pulseScale = 1 + this.ringPulse * 0.22 + this.kiaiState.intensity * this.kiaiState.beatPulse * 0.08;
+        const r = HITOBJ_CIRCLE_RADIUS * pulseScale;
+        const ringAccent = this.ringPulse > 0.1 ? this.ringPulseColor : lineColor;
+
+        this.judgementRing.clear();
+        this.judgementRing.circle(JUDGEMENT_LINE_LEFT, activeY, r + 9).fill({
+            color: ringAccent,
+            alpha: 0.1 + this.ringPulse * 0.18 + kiaiBoost * 0.12
+        });
+        this.judgementRing.circle(JUDGEMENT_LINE_LEFT, activeY, r + 4).stroke({
+            width: 1.5,
+            color: ringAccent,
+            alpha: 0.48 + this.ringPulse * 0.35 + kiaiBoost * 0.25
+        });
+        this.judgementRing.circle(JUDGEMENT_LINE_LEFT, activeY, r).stroke({
+            width: 2.6,
+            color: CYBER_THEME.railWhite,
+            alpha: 0.92
+        });
+        this.judgementRing.circle(JUDGEMENT_LINE_LEFT, activeY, r * 0.42).stroke({
+            width: 1.4,
+            color: ringAccent,
+            alpha: 0.72
+        });
+        this.judgementRing.circle(JUDGEMENT_LINE_LEFT, activeY, 3.5).fill({
+            color: 0xffffff,
+            alpha: 0.95
+        });
     }
 
     getRenderedRailIndex(time1000: number): number {
@@ -548,8 +653,17 @@ export default class WindowHitObject extends WindowBase {
     }
 
     attachBonusDurationGuide(obj: HitObject, index: number) {
-        if (!this.isEditMode || obj.type !== 2) {
+        if (obj.type !== 2) {
             return;
+        }
+        const existing = this.bonusDurationGuides.get(index);
+        if (existing) {
+            this.stage.removeChild(existing.line);
+            this.stage.removeChild(existing.startAnchor);
+            this.stage.removeChild(existing.endAnchor);
+            existing.line.destroy();
+            existing.startAnchor.destroy();
+            existing.endAnchor.destroy();
         }
         const line = new Graphics();
         line.label = `BONUS_DURATION_LINE_${obj.pos1000}`;
@@ -563,8 +677,8 @@ export default class WindowHitObject extends WindowBase {
         this.stage.addChild(endAnchor);
     }
 
-    updateBonusDurationGuide(index: number, obj: HitObject, sprite: HitObjectSprite, guide: BonusDurationGuide, time1000: number) {
-        if (!this.isEditMode || obj.type !== 2 || !sprite.visible) {
+    updateBonusDurationGuide(_index: number, obj: HitObject, sprite: HitObjectSprite, guide: BonusDurationGuide, time1000: number) {
+        if (obj.type !== 2 || !sprite.visible || (!this.isEditMode && sprite.hitDone)) {
             guide.line.visible = false;
             guide.startAnchor.visible = false;
             guide.endAnchor.visible = false;
@@ -574,12 +688,13 @@ export default class WindowHitObject extends WindowBase {
         const targetX = calculateHitObjectX(sprite.bpm1000, obj.pos1000 + duration1000, time1000);
         const renderedRailIndex = this.getRenderedRailIndex(time1000);
         const targetRailY = this.getRailY(sprite.railIndex + (obj.delta || 0) - renderedRailIndex, window.innerHeight);
-        const dash = 14;
-        const gap = 10;
+        const dash = 12;
+        const gap = 8;
         const dx = targetX - sprite.x;
         const dy = targetRailY - sprite.y;
         const distance = Math.sqrt(dx * dx + dy * dy);
         const segments = Math.max(1, Math.floor(distance / (dash + gap)));
+        const baseAlpha = (this.isEditMode ? 0.85 : 0.62) * sprite.alpha;
         guide.line.clear();
         for (let segment = 0; segment < segments; segment++) {
             const startT = segment / segments;
@@ -587,13 +702,13 @@ export default class WindowHitObject extends WindowBase {
             guide.line.moveTo(sprite.x + dx * startT, sprite.y + dy * startT);
             guide.line.lineTo(sprite.x + dx * endT, sprite.y + dy * endT);
         }
-        guide.line.stroke({ width: 2, color: 0xe2c84f, alpha: 0.8 * sprite.alpha });
+        guide.line.stroke({ width: 2.2, color: CYBER_THEME.bonusGold, alpha: baseAlpha });
         guide.line.visible = true;
         guide.startAnchor.clear();
-        guide.startAnchor.circle(sprite.x, sprite.y, 4).fill({ color: 0xe2c84f, alpha: 0.95 * sprite.alpha });
-        guide.startAnchor.visible = true;
+        guide.startAnchor.circle(sprite.x, sprite.y, 4).fill({ color: CYBER_THEME.bonusGold, alpha: baseAlpha });
+        guide.startAnchor.visible = this.isEditMode;
         guide.endAnchor.clear();
-        guide.endAnchor.circle(targetX, targetRailY, 4).fill({ color: 0xe2c84f, alpha: 0.95 * sprite.alpha });
+        guide.endAnchor.circle(targetX, targetRailY, this.isEditMode ? 4.5 : 5).fill({ color: CYBER_THEME.bonusGoldBright, alpha: baseAlpha });
         guide.endAnchor.visible = true;
     }
 

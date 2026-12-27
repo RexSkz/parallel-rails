@@ -1,11 +1,11 @@
 /**
- * Time ruler window in editor
- * @author Rex Zeng
+ * Time ruler window in editor (Cyber Transit DAW header)
  */
 
 import { Container, Graphics } from 'pixi.js';
 import G from '../Global';
 import { setPosition } from '../Functions';
+import { CYBER_THEME } from '../Theme';
 import type { TimelineTick } from '../types';
 import WindowBase from './WindowBase';
 
@@ -30,14 +30,14 @@ export default class WindowTimeRuler extends WindowBase {
         this.timeLineObject = [];
         this.shadow = new Graphics();
         this.shadow.label = 'RECT_SHADOW';
-        this.shadow.rect(0, 0, 10000, TIME_RULER_WINDOW_HEIGHT).fill(0x000000);
-        this.shadow.alpha = 0.3;
+        this.shadow.rect(0, 0, 10000, TIME_RULER_WINDOW_HEIGHT).fill(CYBER_THEME.panelBg);
+        this.shadow.alpha = 0.78;
         this.stage.addChild(this.shadow);
         this.shadowBorder = new Graphics();
         this.shadowBorder.label = 'LINE_SHADOW_BORDER_BOTTOM';
         this.shadowBorder.moveTo(0, TIME_RULER_WINDOW_HEIGHT);
         this.shadowBorder.lineTo(10000, TIME_RULER_WINDOW_HEIGHT);
-        this.shadowBorder.stroke({ width: 1, color: 0xffffff, alpha: 1 });
+        this.shadowBorder.stroke({ width: 1.5, color: CYBER_THEME.railCyan, alpha: 0.45 });
         this.stage.addChild(this.shadowBorder);
         this.timeLinesInner = new Container();
         this.timeLinesInner.label = 'SPRITE_TIME_LINES_INNER';
@@ -48,7 +48,10 @@ export default class WindowTimeRuler extends WindowBase {
         currentTimeLine.label = 'LINE_CURRENT_TIME';
         currentTimeLine.moveTo(0, 50);
         currentTimeLine.lineTo(0, TIME_RULER_WINDOW_HEIGHT);
-        currentTimeLine.stroke({ width: 2, color: 0xffffff, alpha: 1 });
+        currentTimeLine.stroke({ width: 5, color: CYBER_THEME.railCyan, alpha: 0.28 });
+        currentTimeLine.moveTo(0, 50);
+        currentTimeLine.lineTo(0, TIME_RULER_WINDOW_HEIGHT);
+        currentTimeLine.stroke({ width: 2, color: CYBER_THEME.railCyan, alpha: 0.98 });
         currentTimeLine.x = JUDGEMENT_LINE_LEFT;
         currentTimeLine.y = -80;
         const timeLines = new Container();
@@ -124,15 +127,15 @@ export default class WindowTimeRuler extends WindowBase {
         const palette = TIME_RULER_COLORS[G.tick.divisor as keyof typeof TIME_RULER_COLORS] || TIME_RULER_COLORS[4];
         const color = palette[Math.abs(item.mod.divisor)] ?? 0xFFFFFF;
         if (item.mod.divisor === 0) {
-            height = item.mod.tick === 0 ? 20 : 10;
+            height = item.mod.tick === 0 ? 20 : 11;
         } else {
-            height = 5;
+            height = 6;
         }
         const line = new Graphics();
         line.label = 'LINE_TICK_' + item.mod.tick + '_' + item.mod.divisor + '_' + item.time;
         line.moveTo(item.x, 0);
         line.lineTo(item.x, height);
-        line.stroke({ width: 1, color, alpha: 1 });
+        line.stroke({ width: item.mod.divisor === 0 && item.mod.tick === 0 ? 1.5 : 1, color, alpha: 0.95 });
         line.y = 20 - height;
         return line;
     }
@@ -170,5 +173,4 @@ export default class WindowTimeRuler extends WindowBase {
             this.timeLinesInner.addChild(this.getLineByObj(item));
         }
     }
-
 }

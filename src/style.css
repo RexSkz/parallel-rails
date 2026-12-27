@@ -1,37 +1,45 @@
 ::selection {
-    background: orange;
-    color: #FFF;
+    background: #38bdf8;
+    color: #06101e;
 }
 :disabled {
-    opacity: 0.5;
+    opacity: 0.45;
     cursor: not-allowed;
 }
 html,
 body {
     margin: 0;
     padding: 0;
-    font-family: Roboto, Helvetica, sans-serif;
-    font-size: 16px;
-    background: #000;
-    color: #FFF;
+    font-family: Inter, "Segoe UI", Roboto, Helvetica, sans-serif;
+    font-size: 14px;
+    background: #060b14;
+    color: #f0f7ff;
     -webkit-user-select: none;
     -moz-user-select: none;
     -ms-user-select: none;
     user-select: none;
+    overflow: hidden;
 }
+
+/* Cyber Transit DAW Timing Editor Modal */
 .timing-editor-wrapper {
-    background: rgba(0, 0, 0, 0.5);
-    border: 1px solid #FFF;
+    background: rgba(10, 18, 32, 0.88);
+    border: 1px solid rgba(56, 189, 248, 0.48);
+    border-radius: 14px;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(103, 232, 249, 0.35);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     box-sizing: border-box;
     position: fixed;
-    top: 120px;
-    left: 5%;
-    right: 5%;
-    bottom: 90px;
-    padding: 10px;
+    top: 112px;
+    left: 6%;
+    right: 6%;
+    bottom: 78px;
+    padding: 16px 20px;
     overflow: auto;
     opacity: 0;
-    transition: opacity 0.5s;
+    transition: opacity 0.25s ease;
+    z-index: 8000;
 }
 .timing-editor-wrapper.show {
     opacity: 1;
@@ -40,188 +48,356 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 8px;
-    padding-bottom: 6px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+    gap: 10px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.28);
 }
 .timing-editor-title {
-    font-weight: 600;
-    letter-spacing: 0.03em;
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #67e8f9;
 }
 #timing-point-close {
     min-width: 0;
-    height: 28px;
-    padding: 0 10px;
-    font-size: 13px;
-    border-color: rgba(255, 255, 255, 0.7);
+    height: 30px;
+    padding: 0 12px;
+    font-family: Consolas, monospace;
+    font-size: 12px;
+    border-radius: 7px;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    background: rgba(15, 29, 51, 0.9);
+    color: #e2f2ff;
 }
-input[type=text],
-input[type=number],
-button {
-    font-family: Roboto, Helvetica, sans-serif;
-    font-size: 16px;
+#timing-point-close:hover {
+    border-color: #67e8f9;
+    background: rgba(56, 189, 248, 0.2);
+}
+
+.timing-editor-wrapper input[type=text],
+.timing-editor-wrapper input[type=number],
+.timing-editor-wrapper button {
+    font-family: Consolas, "JetBrains Mono", Roboto, sans-serif;
+    font-size: 13px;
     box-sizing: border-box;
     outline: none;
     text-align: center;
     padding: 5px 12px;
-    min-width: 50px;
-    height: 30px;
-    vertical-align: top;
-    border-radius: 0;
+    min-width: 56px;
+    height: 32px;
+    vertical-align: middle;
+    border-radius: 7px;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
 }
-button:active {
-    color: #222;
-    background: #FFF;
+.timing-editor-wrapper fieldset {
+    border: 1px solid rgba(56, 189, 248, 0.24);
+    border-radius: 10px;
+    background: rgba(15, 29, 51, 0.45);
+    margin: 0 0 12px;
+    padding: 12px 14px;
 }
-fieldset {
-    border: 1px solid rgba(255, 255, 255, 0.5);
-    margin-bottom: 8px;
+.timing-editor-wrapper legend {
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #7dd3fc;
+    padding: 0 8px;
+    cursor: default;
 }
-input[type=text],
-input[type=number] {
+.timing-editor-wrapper input[type=text],
+.timing-editor-wrapper input[type=number] {
     -webkit-user-select: initial;
     -moz-user-select: initial;
     user-select: initial;
-    color: #FFF;
-    background: transparent;
-    border: 1px solid #FFF;
+    color: #f0f7ff;
+    background: rgba(6, 11, 20, 0.78);
+    border: 1px solid rgba(148, 180, 209, 0.4);
 }
-input:focus,
-button:focus {
-    border-color: orange !important;
+.timing-editor-wrapper input:focus,
+.timing-editor-wrapper button:focus {
+    border-color: #38e8ff !important;
 }
-input[type=text],
-input[type=number] {
-    text-align: center;
-}
-label {
-    margin-bottom: 5px;
-    display: block;
-}
-button {
-    color: #FFF;
-    border: 1px solid #FFF;
-    background: transparent;
+.timing-editor-wrapper button {
+    color: #e6f4ff;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(15, 29, 51, 0.85);
     cursor: pointer;
 }
-input[type=checkbox] {
+.timing-editor-wrapper button:hover:not(:disabled) {
+    border-color: #67e8f9;
+    background: rgba(56, 189, 248, 0.2);
+}
+.timing-editor-wrapper button:active:not(:disabled) {
+    color: #06101e;
+    background: #67e8f9;
+}
+.timing-editor-wrapper label {
+    margin-bottom: 5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+}
+.timing-editor-wrapper label:hover {
+    background: rgba(56, 189, 248, 0.12);
+}
+.timing-editor-wrapper input[type=checkbox] {
     -webkit-appearance: none;
     -moz-appearance: none;
+    appearance: none;
     outline: none;
-    margin: 7px 0 0 7px;
-}
-input[type=checkbox]:after {
-    content: '';
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    box-sizing: border-box;
-    border-radius: 50%;
-    border: 1px solid #EC407A;
-    background: transparent;
-}
-input[type=checkbox]:checked:after {
-    background: #EC407A;
-}
-input[type=range] {
-    -webkit-appearance: none;
-    width: 100%;
+    margin: 0;
+    width: 16px;
     height: 16px;
+    border-radius: 50%;
+    border: 1.5px solid #facc15;
+    background: rgba(6, 11, 20, 0.8);
+    cursor: pointer;
+    position: relative;
+}
+.timing-editor-wrapper input[type=checkbox]:checked {
+    background: #facc15;
+    box-shadow: 0 0 10px rgba(250, 204, 21, 0.65);
+}
+.timing-editor-wrapper input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 18px;
     background: transparent;
     outline: none;
 }
-input[type=range]::-webkit-slider-thumb {
+.timing-editor-wrapper input[type=range]::-webkit-slider-thumb {
     -webkit-appearance: none;
-    border: 1px solid #EC407A;
-    width: 15px;
-    height: 15px;
+    border: 2px solid #38e8ff;
+    width: 16px;
+    height: 16px;
     border-radius: 50%;
-    background: #000;
+    background: #0b1526;
     cursor: pointer;
-    margin-top: -8px;
+    margin-top: -7px;
+    box-shadow: 0 0 8px rgba(56, 232, 255, 0.55);
 }
-input[type=range]::-webkit-slider-thumb:hover,
-input[type=range]::-webkit-slider-thumb:active {
-    background: #EC407A;
-}
-input[type=range]::-webkit-slider-runnable-track {
+.timing-editor-wrapper input[type=range]::-webkit-slider-runnable-track {
     width: 100%;
-    height: 0;
-    border-top: 1px solid #EC407A;
+    height: 3px;
+    border-radius: 2px;
+    background: rgba(56, 189, 248, 0.45);
 }
 #timing-points {
     max-width: 100%;
 }
-span {
-    line-height: 30px;
+.timing-editor-wrapper span {
+    line-height: 28px;
 }
 #timing-point-add,
 #timing-point-remove {
     min-width: 0;
 }
 #timing-point-add {
-    color: #4CAF50;
-    border-color: #4CAF50;
+    color: #4ade80;
+    border-color: rgba(74, 222, 128, 0.65);
+    background: rgba(34, 197, 94, 0.14);
 }
-#timing-point-add:active {
-    background: #4CAF50;
-    color: #FFF;
+#timing-point-add:hover {
+    background: rgba(34, 197, 94, 0.26);
+    border-color: #4ade80;
 }
 #timing-point-remove {
-    height: 20px;
+    height: 24px;
     line-height: 1;
-    padding: 2px 8px;
-    border: 1px solid #F44336;
-    color: #F44336;
-    font-size: 12px;
+    padding: 2px 10px;
+    border: 1px solid rgba(248, 113, 113, 0.65);
+    color: #fca5a5;
+    background: rgba(239, 68, 68, 0.12);
+    font-size: 11px;
 }
-#timing-point-remove:not(:disabled):active {
-    background: #F44336;
-    color: #FFF;
-}
-#timing-point-remove:disabled {
-    border-color: #fff;
+#timing-point-remove:not(:disabled):hover {
+    background: rgba(239, 68, 68, 0.28);
     color: #fff;
 }
-#timing-point-remove:disabled:active {
+#timing-point-remove:disabled {
+    border-color: rgba(148, 180, 209, 0.35);
+    color: #94b4d1;
     background: transparent;
 }
-p {
+.timing-editor-wrapper p {
     margin: 8px 0;
 }
-p,
-span,
-legend,
-table {
-    cursor: default;
+.timing-editor-wrapper table {
+    border-collapse: collapse;
+    border: 1px solid rgba(56, 189, 248, 0.24);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 10px;
+    font-family: Consolas, monospace;
+    font-size: 12.5px;
 }
-label,
-label > * {
+.timing-editor-wrapper tbody tr {
     cursor: pointer;
 }
-label:hover {
-    background: rgba(255, 255, 255, 0.1);
+.timing-editor-wrapper tbody tr:hover {
+    background: rgba(56, 189, 248, 0.12);
 }
-table {
-    border: 1px solid rgba(255, 255, 255, 0.5);
-    margin-bottom: 10px;
+.timing-editor-wrapper th,
+.timing-editor-wrapper td {
+    border-right: 1px solid rgba(56, 189, 248, 0.16);
+    border-bottom: 1px solid rgba(56, 189, 248, 0.14);
+    padding: 7px 10px;
 }
-tbody tr:hover {
-    background: rgba(255, 255, 255, 0.1);
-}
-th, td {
-    border-right: 1px solid rgba(255, 255, 255, 0.5);
-}
-th:last-child, td:last-child {
+.timing-editor-wrapper th:last-child,
+.timing-editor-wrapper td:last-child {
     border-right: none;
 }
-th {
+.timing-editor-wrapper th {
     text-align: left;
-    background: rgba(255, 255, 255, 0.1);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #7dd3fc;
+    background: rgba(15, 29, 51, 0.85);
 }
-td {
-    background: rgba(255, 255, 255, 0.05);
+.timing-editor-wrapper td {
+    background: rgba(6, 11, 20, 0.45);
+}
+
+/* Cyber Transit Adjustable Background Brightness Control */
+.bg-brightness-control {
+    position: fixed;
+    z-index: 8800;
+    top: 14px;
+    right: 16px;
+    font-family: Inter, "Segoe UI", Roboto, sans-serif;
+}
+.bg-brightness-control[data-scene="SceneGaming"] {
+    top: 58px;
+    left: 16px;
+    right: auto;
+}
+.bg-brightness-control[data-scene="SceneEditor"] {
+    top: 110px;
+    right: 16px;
+}
+.bg-brightness-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(56, 189, 248, 0.42);
+    background: rgba(11, 21, 38, 0.76);
+    color: #e2f2ff;
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.bg-brightness-trigger:hover,
+.bg-brightness-control.is-open .bg-brightness-trigger {
+    border-color: #38e8ff;
+    background: rgba(15, 31, 56, 0.92);
+}
+.bg-brightness-icon {
+    color: #facc15;
+    font-size: 13px;
+    line-height: 1;
+}
+.bg-brightness-popover {
+    position: absolute;
+    top: 36px;
+    right: 0;
+    width: 232px;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(9, 17, 30, 0.92);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.58);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+.bg-brightness-control[data-scene="SceneGaming"] .bg-brightness-popover {
+    left: 0;
+    right: auto;
+}
+.bg-brightness-popover[hidden] {
+    display: none !important;
+}
+.bg-brightness-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: #cbd5e1;
+    margin-bottom: 8px;
+}
+.bg-brightness-value {
+    font-family: Consolas, monospace;
+    color: #67e8f9;
+}
+.bg-brightness-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 18px;
+    background: transparent;
+    outline: none;
+    margin: 0 0 10px;
+}
+.bg-brightness-slider::-webkit-slider-runnable-track {
+    width: 100%;
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, rgba(56, 189, 248, 0.25), rgba(56, 232, 255, 0.85));
+}
+.bg-brightness-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid #38e8ff;
+    margin-top: -5px;
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(56, 232, 255, 0.7);
+}
+.bg-brightness-presets {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+.bg-brightness-preset {
+    height: 26px;
+    padding: 0 4px;
+    border-radius: 6px;
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    background: rgba(15, 29, 51, 0.78);
+    color: #cbd5e1;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+.bg-brightness-preset:hover {
+    border-color: #67e8f9;
+    color: #fff;
+}
+.bg-brightness-preset.is-active {
+    border-color: #38e8ff;
+    background: rgba(56, 189, 248, 0.24);
+    color: #67e8f9;
 }
 
 /* Draggable mobile QWERTY floating keypad */
@@ -230,12 +406,12 @@ td {
     z-index: 9000;
     right: 12px;
     bottom: 12px;
-    background: rgba(10, 14, 22, 0.76);
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 10px;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(10, 17, 30, 0.8);
+    border: 1px solid rgba(56, 189, 248, 0.34);
+    border-radius: 11px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.52);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     padding: 5px 6px 6px;
     touch-action: none;
     user-select: none;
@@ -249,7 +425,7 @@ td {
 }
 .mobile-keypad.is-dragging {
     opacity: 0.92;
-    border-color: rgba(139, 224, 255, 0.75);
+    border-color: rgba(56, 232, 255, 0.85);
 }
 .mobile-keypad.is-collapsed {
     padding: 3px 6px;
@@ -266,7 +442,7 @@ td {
     margin-bottom: 5px;
     cursor: grab;
     touch-action: none;
-    color: rgba(255, 255, 255, 0.78);
+    color: rgba(186, 230, 253, 0.85);
     font-size: 11px;
     letter-spacing: 0.04em;
 }
@@ -287,25 +463,26 @@ td {
     line-height: 1;
     white-space: nowrap;
     text-transform: uppercase;
-    font-weight: 600;
+    font-weight: 700;
 }
 .mobile-keypad button.mobile-keypad-toggle {
     min-width: 22px;
     width: 22px;
     height: 20px;
     padding: 0;
-    border: 1px solid rgba(255, 255, 255, 0.28);
+    border: 1px solid rgba(56, 189, 248, 0.32);
     border-radius: 5px;
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(56, 189, 248, 0.1);
     color: #fff;
     font-size: 13px;
     line-height: 18px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    cursor: pointer;
 }
 .mobile-keypad button.mobile-keypad-toggle:active {
-    background: rgba(255, 255, 255, 0.25);
+    background: rgba(56, 189, 248, 0.3);
     color: #fff;
 }
 .mobile-keypad-body {
@@ -327,8 +504,6 @@ td {
     --cell-w: clamp(22px, 3.2vw, 28px);
     --cell-h: clamp(38px, 6vh, 46px);
     gap: 5px;
-}
-.mobile-keypad[data-variant="gaming"] .mobile-keypad-grid {
     grid-template-rows: 26px var(--cell-h) calc(var(--cell-h) - 4px);
 }
 .mobile-keypad[data-variant="editor"] .mobile-keypad-grid {
@@ -343,7 +518,7 @@ td {
 }
 .mobile-keypad-grid-nav {
     padding-left: 7px;
-    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    border-left: 1px solid rgba(56, 189, 248, 0.2);
 }
 .mobile-keypad button.mobile-keypad-key {
     min-width: 0;
@@ -352,9 +527,9 @@ td {
     padding: 0 3px;
     margin: 0;
     border-radius: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    background: rgba(255, 255, 255, 0.1);
-    color: #f4f7fb;
+    border: 1px solid rgba(148, 180, 209, 0.32);
+    background: rgba(15, 29, 51, 0.72);
+    color: #f0f7ff;
     font-family: Consolas, Roboto, Helvetica, sans-serif;
     font-size: 12px;
     font-weight: 600;
@@ -366,6 +541,7 @@ td {
     gap: 1px;
     touch-action: none;
     position: relative;
+    cursor: pointer;
     transition: transform 0.05s ease, background-color 0.06s ease, border-color 0.06s ease, box-shadow 0.06s ease;
 }
 .mobile-keypad[data-variant="gaming"] button.mobile-keypad-key {
@@ -376,7 +552,7 @@ td {
     border-radius: 5px;
 }
 .mobile-keypad button.mobile-keypad-key:focus {
-    border-color: rgba(255, 255, 255, 0.4) !important;
+    border-color: rgba(103, 232, 249, 0.5) !important;
 }
 .mobile-keypad-key-label {
     line-height: 1;
@@ -390,20 +566,20 @@ td {
     pointer-events: none;
 }
 .mobile-keypad button.mobile-keypad-key.tone-orange {
-    border-color: rgba(255, 167, 38, 0.75);
-    background: rgba(255, 152, 0, 0.2);
+    border-color: rgba(251, 146, 60, 0.78);
+    background: rgba(251, 146, 60, 0.18);
 }
 .mobile-keypad button.mobile-keypad-key.tone-green {
-    border-color: rgba(74, 222, 128, 0.75);
-    background: rgba(34, 197, 94, 0.2);
+    border-color: rgba(52, 211, 153, 0.78);
+    background: rgba(52, 211, 153, 0.18);
 }
 .mobile-keypad button.mobile-keypad-key.tone-bonus {
-    border-color: rgba(250, 204, 21, 0.72);
-    background: rgba(234, 179, 8, 0.18);
+    border-color: rgba(250, 204, 21, 0.75);
+    background: rgba(250, 204, 21, 0.16);
 }
 .mobile-keypad button.mobile-keypad-key.tone-accent {
-    border-color: rgba(56, 189, 248, 0.68);
-    background: rgba(14, 165, 233, 0.18);
+    border-color: rgba(56, 232, 255, 0.68);
+    background: rgba(56, 189, 248, 0.16);
 }
 .mobile-keypad button.mobile-keypad-key.tone-danger {
     border-color: rgba(248, 113, 113, 0.65);
@@ -421,14 +597,14 @@ td {
     border-color: #fff;
 }
 .mobile-keypad button.mobile-keypad-key.tone-orange.is-pressed {
-    background: #ffa726;
-    border-color: #ffe0b2;
-    color: #160c00;
+    background: #fb923c;
+    border-color: #ffedd5;
+    color: #1c0a00;
 }
 .mobile-keypad button.mobile-keypad-key.tone-green.is-pressed {
-    background: #4ade80;
-    border-color: #dcfce7;
-    color: #031b0b;
+    background: #34d399;
+    border-color: #d1fae5;
+    color: #022c22;
 }
 .mobile-keypad button.mobile-keypad-key.tone-bonus.is-pressed {
     background: #facc15;
@@ -436,10 +612,10 @@ td {
     color: #1a1200;
 }
 .mobile-keypad button.mobile-keypad-key.is-latched {
-    background: rgba(56, 189, 248, 0.36);
-    border-color: #7dd3fc;
+    background: rgba(56, 232, 255, 0.34);
+    border-color: #67e8f9;
     color: #fff;
-    box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.55) inset, 0 0 10px rgba(56, 189, 248, 0.35);
+    box-shadow: 0 0 0 1px rgba(103, 232, 249, 0.55) inset, 0 0 10px rgba(56, 232, 255, 0.35);
 }
 .mobile-keypad button.mobile-keypad-key.is-latched::after {
     content: '';
@@ -449,5 +625,5 @@ td {
     width: 4px;
     height: 4px;
     border-radius: 50%;
-    background: #7dd3fc;
+    background: #67e8f9;
 }

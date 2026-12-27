@@ -25,6 +25,7 @@ export default class Graphics {
         const sprite = new Text({
             text,
             style: {
+                ...style,
                 fontFamily: style.fontFamily || G.constant.DEFAULT_FONT,
                 fontSize: style.fontSize || G.constant.MUSIC_LIST_ITEM_CREATOR_SIZE,
                 fill: style.fill || G.constant.DEFAULT_COLOR,

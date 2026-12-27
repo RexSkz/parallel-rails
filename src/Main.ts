@@ -22,6 +22,7 @@ class ParallelRails {
 
     async init(target: HTMLElement) {
         await this.setupRender(target);
+        G.settings.mount();
         if (!G.mobileKeypad) {
             G.mobileKeypad = new MobileKeypad();
         }

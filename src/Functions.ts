@@ -6,6 +6,7 @@ export function renderLoop(func: () => boolean | void) {
         G.input.update();
         G.audio.update();
         G.animation.update();
+        G.settings.syncScene();
         G.mobileKeypad?.sync();
         if (func() !== false) {
             G.renderer.render({ container: G.rootStage });

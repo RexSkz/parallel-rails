@@ -3,12 +3,15 @@
  * @author Rex Zeng
  */
 
+import { Graphics } from 'pixi.js';
 import G from '../Global';
+import { CYBER_THEME } from '../Theme';
 import { appendTimingPointEditingWindow } from '../Functions';
 import { sanitizeBeatmapData } from '../gameplay/BeatmapSanitizer';
 import WindowHelp from '../window/WindowHelp';
 import WindowHitObject from '../window/WindowHitObject';
 import WindowKeyState from '../window/WindowKeyState';
+import WindowKiaiVfx from '../window/WindowKiaiVfx';
 import WindowTimeRuler from '../window/WindowTimeRuler';
 import WindowTiming from '../window/WindowTiming';
 import SceneBase from './SceneBase';
@@ -51,6 +54,9 @@ export default class SceneEditor extends SceneBase {
     timingWindow!: WindowTiming;
     tpWindow!: TimingEditorWindow;
     hitObjectWindow!: WindowHitObject;
+    kiaiVfx!: WindowKiaiVfx;
+    dimOverlay!: Graphics;
+    unsubscribeBrightness: (() => void) | null;
     helpWindow!: WindowHelp;
     keyStateWindow!: WindowKeyState;
     pos!: TickCursor;
@@ -93,6 +99,7 @@ export default class SceneEditor extends SceneBase {
         this.rightScrubLastStepAt = 0;
         this.sliderAdjustStartedAt = 0;
         this.sliderAdjustLastStepAt = 0;
+        this.unsubscribeBrightness = null;
         this.resourceToLoad = {
             audio: [
                 'se/hit-00.mp3',
@@ -102,8 +109,6 @@ export default class SceneEditor extends SceneBase {
                 this.audioUrl
             ],
             graphics: [
-                'graphics/hit-circle-green.png',
-                'graphics/hit-circle-orange.png',
                 this.bgUrl
             ]
         };
@@ -121,18 +126,28 @@ export default class SceneEditor extends SceneBase {
             position: 'center',
             size: 'cover'
         })));
-        this.stage.addChild(G.graphics.createRect({
+        this.dimOverlay = G.graphics.createRect({
             top: 0,
             left: 0,
             width: 9999,
             height: 9999,
-            background: 0x000000,
-            opacity: 0.3
-        }));
+            background: CYBER_THEME.bgDeep,
+            opacity: G.settings.getBgDimAlpha()
+        });
+        this.stage.addChild(this.dimOverlay);
+        this.unsubscribeBrightness = G.settings.onBrightnessChange((_b, dimAlpha) => {
+            this.dimOverlay.alpha = dimAlpha;
+        });
+        this.kiaiVfx = new WindowKiaiVfx();
+        this.addWindow(this.kiaiVfx);
         this.addWindow(this.timeRulerWindow = new WindowTimeRuler());
         this.timingWindow = new WindowTiming(0, this.data.duration = this.audio.buffer.duration);
         this.addWindow(this.timingWindow);
-        this.stage.addChild(G.graphics.createText(`Editing [${this.music.artist} - ${this.music.name}]\nPress H for help.`, {}, { x: 20, y: 20 }));
+        this.stage.addChild(G.graphics.createText(`EDITING // ${this.music.artist} - ${this.music.name}\n[H] Help  ·  [\`] Timing  ·  [SPACE] Play/Pause`, {
+            fontFamily: CYBER_THEME.fontMono,
+            fontSize: 12,
+            fill: CYBER_THEME.textCyan
+        }, { x: 18, y: 14 }));
         const res = await fetch(this.prUrl);
         if (res.ok) {
             const rawData = await res.json();
@@ -238,12 +253,17 @@ export default class SceneEditor extends SceneBase {
         }
         this.updateInputs();
         this.updatePlayFromTime();
-        this.updateTimingWindow();
-        this.hitObjectWindow.update(this.data.currentTime);
+        const activeRailY = this.hitObjectWindow.getRailY(0, window.innerHeight);
+        this.kiaiVfx.update(this.data.currentTime * 1000, this.data.timingPoints, activeRailY);
+        const kiaiState = this.kiaiVfx.getState();
+        this.updateTimingWindow(kiaiState.isKiai);
+        this.hitObjectWindow.update(this.data.currentTime, kiaiState);
         this.keyStateWindow.update();
     }
 
     onTerminate() {
+        this.unsubscribeBrightness?.();
+        this.unsubscribeBrightness = null;
         if (this.audio) {
             this.audio.fadeOut(0.5);
         }
@@ -279,11 +299,11 @@ export default class SceneEditor extends SceneBase {
         runSceneEditorCommands(this);
     }
 
-    updateTimingWindow() {
+    updateTimingWindow(isKiai = false) {
         if (this.audio?.playing) {
             this.data.currentTime = G.audio.getCurrentPlayTime(this.audio);
         }
-        this.timingWindow.update(this.data.currentTime);
+        this.timingWindow.update(this.data.currentTime, isKiai);
     }
 
     updatePlayFromTime() {

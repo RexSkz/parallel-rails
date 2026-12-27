@@ -1,11 +1,11 @@
 /**
- * Timing window in editor
- * @author Rex Zeng
+ * Timing progress bar window (Cyber Transit sleek glowing timeline)
  */
 
-import { Container, Graphics } from 'pixi.js';
+import { Graphics, Text } from 'pixi.js';
 import G from '../Global';
 import { formatTime } from '../Functions';
+import { CYBER_THEME } from '../Theme';
 import WindowBase from './WindowBase';
 
 const {
@@ -14,74 +14,84 @@ const {
     TIMING_NUMBER_FONT_SIZE
 } = G.constant;
 
-/**
- * Timing window class
- * @class
- */
 export default class WindowTiming extends WindowBase {
     currentTime: number;
     duration: number;
-    line: Container;
-    lineShadow: Graphics;
-    timingTextSprite: ReturnType<typeof G.graphics.createText>;
-    point: Container;
+    barGraphics: Graphics;
+    timingTextSprite: Text;
 
     constructor(currentTime = 0, duration = 1) {
         super();
         this.currentTime = currentTime;
-        this.duration = duration;
-        // horizonal line container
-        this.line = new Container();
-        this.line.label = 'SPRITE_OUTER';
-        this.line.height = TIMING_WINDOW_HEIGHT;
-        this.stage.addChild(this.line);
-        // line shadow
-        this.lineShadow = new Graphics();
-        this.lineShadow.label = 'RECT_LINE_SHADOW';
-        this.lineShadow.rect(0, -TIMING_WINDOW_HEIGHT * 0.5, 1000, TIMING_WINDOW_HEIGHT).fill(0x000000);
-        this.lineShadow.alpha = 0.5;
-        this.line.addChild(this.lineShadow);
-        // line graph
-        const lineGraph = new Graphics();
-        lineGraph.label = 'LINE_CENTER_HORIZONAL';
-        lineGraph.moveTo(0, 0);
-        lineGraph.lineTo(1000, 0);
-        lineGraph.stroke({ width: 1, color: 0xFFFFFF, alpha: 1 });
-        G.graphics.setPosition(this.line, (w: number, h: number, _self: any) => ({
-            width: w * TIMING_WINDOW_WIDTH_PERCENT,
-            x: w * (1 - TIMING_WINDOW_WIDTH_PERCENT) * 0.5,
-            y: h - TIMING_WINDOW_HEIGHT
-        }));
-        this.line.addChild(lineGraph);
-        // timing number text
-        this.stage.addChild(this.timingTextSprite = G.graphics.createText(`Time: ${formatTime(this.currentTime)} / ${formatTime(this.duration)}`, {
-            fontSize: TIMING_NUMBER_FONT_SIZE
-        }, (w: number, h: number, _self: any) => ({
-            x: w * (1 - TIMING_WINDOW_WIDTH_PERCENT) * 0.5,
-            y: h - TIMING_WINDOW_HEIGHT * 1.8 - TIMING_NUMBER_FONT_SIZE
-        }))); 
-        // playing point container
-        this.point = new Container();
-        this.point.label = 'SPRITE_LINES_PREVIEW';
-        this.stage.addChild(this.point);
-        // playing point line
-        const pointLine = new Graphics();
-        pointLine.label = 'LINE_CURRENT_TIME';
-        pointLine.moveTo(0, 0);
-        pointLine.lineTo(0, TIMING_WINDOW_HEIGHT);
-        pointLine.stroke({ width: 2, color: 0xFFFFFF, alpha: 1 });
-        G.graphics.setPosition(this.point, (w: number, h: number, _self: any) => ({
-            x: w * (1 - TIMING_WINDOW_WIDTH_PERCENT) * 0.5 + w * TIMING_WINDOW_WIDTH_PERCENT * this.currentTime / this.duration,
-            y: h - TIMING_WINDOW_HEIGHT * 1.5
-        }));
-        this.point.addChild(pointLine);
+        this.duration = Math.max(duration, 0.001);
+
+        this.barGraphics = new Graphics();
+        this.barGraphics.label = 'CYBER_TIMING_BAR';
+        this.stage.addChild(this.barGraphics);
+
+        this.timingTextSprite = G.graphics.createText(
+            `${formatTime(this.currentTime)} / ${formatTime(this.duration)}`,
+            {
+                fontFamily: CYBER_THEME.fontMono,
+                fontSize: TIMING_NUMBER_FONT_SIZE,
+                fill: CYBER_THEME.textSecondary
+            },
+            (w: number, h: number, self: any) => ({
+                x: w * (1 - TIMING_WINDOW_WIDTH_PERCENT) * 0.5 + w * TIMING_WINDOW_WIDTH_PERCENT - self.width,
+                y: h - TIMING_WINDOW_HEIGHT - 16
+            })
+        );
+        this.stage.addChild(this.timingTextSprite);
+        this.repaintBar(false);
     }
-    update(currentTime: number) {
-        this.currentTime = currentTime;
-        this.timingTextSprite.text = `Time: ${formatTime(this.currentTime)} / ${formatTime(this.duration)}`;
-        G.graphics.setPosition(this.point, (w: number, h: number, _self: any) => ({
-            x: w * (1 - TIMING_WINDOW_WIDTH_PERCENT) * 0.5 + w * TIMING_WINDOW_WIDTH_PERCENT * this.currentTime / this.duration,
-            y: h - TIMING_WINDOW_HEIGHT * 1.5
-        }));
+
+    update(currentTime: number, isKiai = false) {
+        this.currentTime = Math.max(0, Math.min(currentTime, this.duration));
+        this.timingTextSprite.text = `${formatTime(this.currentTime)} / ${formatTime(this.duration)}`;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const marginX = w * (1 - TIMING_WINDOW_WIDTH_PERCENT) * 0.5;
+        const trackW = w * TIMING_WINDOW_WIDTH_PERCENT;
+        this.timingTextSprite.x = marginX + trackW - this.timingTextSprite.width;
+        this.timingTextSprite.y = h - TIMING_WINDOW_HEIGHT - 16;
+        this.repaintBar(isKiai);
+    }
+
+    private repaintBar(isKiai: boolean) {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const marginX = w * (1 - TIMING_WINDOW_WIDTH_PERCENT) * 0.5;
+        const trackW = w * TIMING_WINDOW_WIDTH_PERCENT;
+        const trackY = h - TIMING_WINDOW_HEIGHT + 4;
+        const progress = Math.max(0, Math.min(1, this.currentTime / this.duration));
+        const fillW = trackW * progress;
+        const accentColor = isKiai ? CYBER_THEME.kiaiGold : CYBER_THEME.railCyan;
+
+        this.barGraphics.clear();
+        // Frosted track backdrop
+        this.barGraphics.roundRect(marginX - 4, trackY - 6, trackW + 8, 12, 6).fill({
+            color: CYBER_THEME.panelBg,
+            alpha: 0.65
+        });
+        // Base rail track
+        this.barGraphics.roundRect(marginX, trackY - 2, trackW, 4, 2).fill({
+            color: 0xffffff,
+            alpha: 0.16
+        });
+        // Glowing progress fill
+        if (fillW > 1) {
+            this.barGraphics.roundRect(marginX, trackY - 4, fillW, 8, 4).fill({
+                color: accentColor,
+                alpha: 0.25
+            });
+            this.barGraphics.roundRect(marginX, trackY - 2, fillW, 4, 2).fill({
+                color: accentColor,
+                alpha: 0.95
+            });
+        }
+        // Playhead orb
+        const headX = marginX + fillW;
+        this.barGraphics.circle(headX, trackY, 7).fill({ color: accentColor, alpha: 0.35 });
+        this.barGraphics.circle(headX, trackY, 4).fill({ color: 0xffffff, alpha: 1 });
     }
 }

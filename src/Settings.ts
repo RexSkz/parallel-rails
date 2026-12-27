@@ -1,0 +1,247 @@
+/**
+ * Player display settings (Background Brightness) with live HUD popover
+ */
+
+import G from './Global';
+
+const BRIGHTNESS_STORAGE_KEY = 'parallel-rails-bg-brightness';
+const CONTROL_ID = 'parallel-rails-bg-control';
+
+const DEFAULT_BRIGHTNESS = 0.55;
+const MIN_BRIGHTNESS = 0.1;
+const MAX_BRIGHTNESS = 1.0;
+
+type BrightnessListener = (brightness: number, dimAlpha: number) => void;
+
+const PRESETS = [
+    { label: '专注', value: 0.22 },
+    { label: '均衡', value: 0.55 },
+    { label: '炫技', value: 0.85 }
+] as const;
+
+export default class Settings {
+    private bgBrightness: number;
+    private listeners: Set<BrightnessListener>;
+    private root: HTMLDivElement | null;
+    private triggerBtn: HTMLButtonElement | null;
+    private popover: HTMLDivElement | null;
+    private slider: HTMLInputElement | null;
+    private valueLabel: HTMLSpanElement | null;
+    private presetButtons: HTMLButtonElement[];
+    private open: boolean;
+    private lastScene: string;
+
+    constructor() {
+        this.bgBrightness = this.loadBrightness();
+        this.listeners = new Set();
+        this.root = null;
+        this.triggerBtn = null;
+        this.popover = null;
+        this.slider = null;
+        this.valueLabel = null;
+        this.presetButtons = [];
+        this.open = false;
+        this.lastScene = '';
+    }
+
+    mount() {
+        if (this.root && document.body.contains(this.root)) {
+            return;
+        }
+        const existing = document.getElementById(CONTROL_ID);
+        if (existing) {
+            existing.remove();
+        }
+
+        const root = document.createElement('div');
+        root.id = CONTROL_ID;
+        root.className = 'bg-brightness-control';
+
+        const trigger = document.createElement('button');
+        trigger.type = 'button';
+        trigger.className = 'bg-brightness-trigger';
+        trigger.title = '调节背景亮度';
+
+        const popover = document.createElement('div');
+        popover.className = 'bg-brightness-popover';
+        popover.hidden = true;
+
+        const header = document.createElement('div');
+        header.className = 'bg-brightness-header';
+        const title = document.createElement('span');
+        title.textContent = '背景亮度';
+        const valueLabel = document.createElement('span');
+        valueLabel.className = 'bg-brightness-value';
+        header.appendChild(title);
+        header.appendChild(valueLabel);
+
+        const slider = document.createElement('input');
+        slider.type = 'range';
+        slider.className = 'bg-brightness-slider';
+        slider.min = String(Math.round(MIN_BRIGHTNESS * 100));
+        slider.max = String(Math.round(MAX_BRIGHTNESS * 100));
+        slider.step = '1';
+        slider.value = String(Math.round(this.bgBrightness * 100));
+
+        const presetsRow = document.createElement('div');
+        presetsRow.className = 'bg-brightness-presets';
+        this.presetButtons = [];
+        for (const preset of PRESETS) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'bg-brightness-preset';
+            btn.dataset.value = String(preset.value);
+            btn.textContent = `${preset.label} ${Math.round(preset.value * 100)}%`;
+            btn.addEventListener('click', (event) => {
+                event.stopPropagation();
+                this.setBgBrightness(preset.value);
+                btn.blur();
+            });
+            presetsRow.appendChild(btn);
+            this.presetButtons.push(btn);
+        }
+
+        popover.appendChild(header);
+        popover.appendChild(slider);
+        popover.appendChild(presetsRow);
+
+        root.appendChild(trigger);
+        root.appendChild(popover);
+        document.body.appendChild(root);
+
+        this.root = root;
+        this.triggerBtn = trigger;
+        this.popover = popover;
+        this.slider = slider;
+        this.valueLabel = valueLabel;
+
+        trigger.addEventListener('click', (event) => {
+            event.stopPropagation();
+            this.setOpen(!this.open);
+            trigger.blur();
+        });
+
+        slider.addEventListener('input', () => {
+            const pct = Number(slider.value) / 100;
+            this.setBgBrightness(pct);
+        });
+        slider.addEventListener('change', () => {
+            slider.blur();
+        });
+        slider.addEventListener('focus', () => {
+            G.nativeInputFocused = true;
+        });
+        slider.addEventListener('blur', () => {
+            G.nativeInputFocused = false;
+        });
+
+        popover.addEventListener('pointerdown', (event) => {
+            event.stopPropagation();
+        });
+
+        window.addEventListener('pointerdown', (event) => {
+            if (!this.open || !this.root) {
+                return;
+            }
+            if (!this.root.contains(event.target as Node)) {
+                this.setOpen(false);
+            }
+        });
+
+        this.updateUi();
+    }
+
+    syncScene() {
+        if (!this.root) {
+            return;
+        }
+        const sceneName = G.sceneName || '';
+        if (sceneName !== this.lastScene) {
+            this.lastScene = sceneName;
+            this.root.dataset.scene = sceneName;
+            this.setOpen(false);
+        }
+    }
+
+    getBgBrightness(): number {
+        return this.bgBrightness;
+    }
+
+    /**
+     * Converts brightness (0.1..1.0) into dark scrim opacity (0.91..0.14).
+     * Low brightness = dark scrim (focus mode), high brightness = vivid artwork (showcase mode).
+     */
+    getBgDimAlpha(): number {
+        const clamped = Math.min(MAX_BRIGHTNESS, Math.max(MIN_BRIGHTNESS, this.bgBrightness));
+        return Number((0.99 - clamped * 0.85).toFixed(3));
+    }
+
+    setBgBrightness(value: number) {
+        const clamped = Math.min(MAX_BRIGHTNESS, Math.max(MIN_BRIGHTNESS, value));
+        this.bgBrightness = Math.round(clamped * 100) / 100;
+        this.saveBrightness();
+        this.updateUi();
+        const dimAlpha = this.getBgDimAlpha();
+        for (const listener of this.listeners) {
+            listener(this.bgBrightness, dimAlpha);
+        }
+    }
+
+    onBrightnessChange(listener: BrightnessListener): () => void {
+        this.listeners.add(listener);
+        listener(this.bgBrightness, this.getBgDimAlpha());
+        return () => {
+            this.listeners.delete(listener);
+        };
+    }
+
+    private setOpen(next: boolean) {
+        this.open = next;
+        if (this.popover) {
+            this.popover.hidden = !next;
+        }
+        if (this.root) {
+            this.root.classList.toggle('is-open', next);
+        }
+    }
+
+    private updateUi() {
+        const pct = Math.round(this.bgBrightness * 100);
+        if (this.triggerBtn) {
+            this.triggerBtn.innerHTML = `<span class="bg-brightness-icon">☀</span><span>${pct}%</span>`;
+        }
+        if (this.valueLabel) {
+            this.valueLabel.textContent = `${pct}%`;
+        }
+        if (this.slider && Number(this.slider.value) !== pct) {
+            this.slider.value = String(pct);
+        }
+        for (const btn of this.presetButtons) {
+            const presetVal = Number(btn.dataset.value);
+            btn.classList.toggle('is-active', Math.abs(presetVal - this.bgBrightness) <= 0.03);
+        }
+    }
+
+    private loadBrightness(): number {
+        try {
+            const raw = localStorage.getItem(BRIGHTNESS_STORAGE_KEY);
+            if (raw !== null) {
+                const parsed = Number(raw);
+                if (Number.isFinite(parsed)) {
+                    return Math.min(MAX_BRIGHTNESS, Math.max(MIN_BRIGHTNESS, parsed));
+                }
+            }
+        } catch {
+            // ignore storage errors
+        }
+        return DEFAULT_BRIGHTNESS;
+    }
+
+    private saveBrightness() {
+        try {
+            localStorage.setItem(BRIGHTNESS_STORAGE_KEY, String(this.bgBrightness));
+        } catch {
+            // ignore storage errors
+        }
+    }
+}

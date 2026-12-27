@@ -9,6 +9,7 @@ import Audio from './Audio';
 import Graphics from './Graphics';
 import Input from './Input';
 import Resource from './Resource';
+import Settings from './Settings';
 import Tick from './Tick';
 import DataConstants from './data/DataConstants';
 import { Container } from 'pixi.js';
@@ -30,6 +31,8 @@ function createGlobalState() {
         rootStage: new Container(),
         // resource loader
         resource: new Resource(),
+        // display settings
+        settings: new Settings(),
         // tick
         tick: new Tick(),
         // for window resizing
