@@ -2,7 +2,7 @@
  * Time ruler window in editor (Cyber Transit DAW header)
  */
 
-import { Container, Graphics } from 'pixi.js';
+import { Container, Graphics, Text } from 'pixi.js';
 import G from '../Global';
 import { setPosition } from '../Functions';
 import { CYBER_THEME } from '../Theme';
@@ -77,7 +77,7 @@ export default class WindowTimeRuler extends WindowBase {
             if (Math.floor(-relativeTime * this.zoom) + position > window.innerWidth) {
                 this.timeLineObject.pop();
                 const removed = this.timeLinesInner.removeChildAt(this.timeLinesInner.children.length - 1);
-                removed?.destroy();
+                removed?.destroy({ children: true });
             } else {
                 break;
             }
@@ -123,7 +123,7 @@ export default class WindowTimeRuler extends WindowBase {
             if (Math.floor(-relativeTime * this.zoom) + position < 0) {
                 this.timeLineObject.shift();
                 const removed = this.timeLinesInner.removeChildAt(0);
-                removed?.destroy();
+                removed?.destroy({ children: true });
             } else {
                 break;
             }
@@ -155,26 +155,51 @@ export default class WindowTimeRuler extends WindowBase {
     }
 
     getLineByObj(item: TimelineTick) {
+        const isMeasureStart = item.mod.divisor === 0 && item.mod.tick === 0;
         let height = 0;
         const palette = TIME_RULER_COLORS[G.tick.divisor as keyof typeof TIME_RULER_COLORS] || TIME_RULER_COLORS[4];
         const color = palette[Math.abs(item.mod.divisor)] ?? 0xFFFFFF;
         if (item.mod.divisor === 0) {
-            height = item.mod.tick === 0 ? 20 : 11;
+            height = isMeasureStart ? 20 : 11;
         } else {
             height = 6;
         }
+        const holder = new Container();
+        holder.label = 'LINE_TICK_' + item.mod.tick + '_' + item.mod.divisor + '_' + item.time;
+        holder.x = item.x;
+
         const line = new Graphics();
-        line.label = 'LINE_TICK_' + item.mod.tick + '_' + item.mod.divisor + '_' + item.time;
-        line.moveTo(item.x, 0);
-        line.lineTo(item.x, height);
-        line.stroke({ width: item.mod.divisor === 0 && item.mod.tick === 0 ? 1.5 : 1, color, alpha: 0.95 });
+        line.moveTo(0, 0);
+        line.lineTo(0, height);
+        line.stroke({ width: isMeasureStart ? 1.5 : 1, color, alpha: 0.95 });
         line.y = 20 - height;
-        return line;
+        holder.addChild(line);
+
+        if (isMeasureStart) {
+            const measureNum = G.tick.getMeasureNumber(item.timingPointIndex, item.tickIndex);
+            if (measureNum >= 1) {
+                const label = new Text({
+                    text: `M${measureNum}`,
+                    style: {
+                        fontFamily: CYBER_THEME.fontMono,
+                        fontSize: 10,
+                        fontWeight: '700',
+                        fill: CYBER_THEME.textCyan
+                    }
+                });
+                label.anchor.set(0.5, 0);
+                label.x = 0;
+                label.y = 23;
+                label.alpha = 0.85;
+                holder.addChild(label);
+            }
+        }
+        return holder;
     }
 
     repaintAllTimingPoints(relativeTime: number) {
         for (const child of this.timeLinesInner.removeChildren()) {
-            child.destroy();
+            child.destroy({ children: true });
         }
         if (!G.tick.tp.length) {
             this.timeLineObject = [];

@@ -8,7 +8,7 @@ import type { TickCursor, TickMod } from './types';
 
 export default class Tick {
     divisor: number;
-    tp: Array<{ bpm1000: number; pos1000: number; metronome: number }>;
+    tp: Array<{ bpm1000: number; pos1000: number; metronome: number; inferred?: boolean }>;
     currentTp: number;
     currentTick: number;
     currentTime: number;
@@ -110,6 +110,34 @@ export default class Tick {
             return this.createCursorByTime(lastTpTime, cursor.timingPointIndex - 1, totalTick, half);
         }
         return this.createCursorByTime(lastTickTime, cursor.timingPointIndex, atEdge ? (cursor.tickIndex - 1) : cursor.tickIndex, half);
+    }
+
+    getMeasureNumber(timingPointIndex: number, tickIndex: number): number {
+        if (!this.tp.length) {
+            return 1;
+        }
+        const firstRealIndex = Math.max(0, this.tp.findIndex(point => !point.inferred));
+        const safeTp = Math.max(0, Math.min(timingPointIndex, this.tp.length - 1));
+        const ticksPerMeasure = Math.max(1, (this.tp[safeTp]?.metronome || 4) * this.divisor);
+
+        if (safeTp === firstRealIndex) {
+            return Math.floor(tickIndex / ticksPerMeasure) + 1;
+        }
+        if (safeTp < firstRealIndex) {
+            let measuresBefore = 0;
+            for (let i = safeTp; i < firstRealIndex; i++) {
+                const measureMs = 60000000 / Math.max(1, this.tp[i].bpm1000) * (this.tp[i].metronome || 4);
+                measuresBefore += Math.max(1, Math.round((this.tp[i + 1].pos1000 - this.tp[i].pos1000) / measureMs));
+            }
+            return Math.floor(tickIndex / ticksPerMeasure) - measuresBefore + 1;
+        }
+
+        let measureOffset = 0;
+        for (let i = firstRealIndex; i < safeTp; i++) {
+            const measureMs = 60000000 / Math.max(1, this.tp[i].bpm1000) * (this.tp[i].metronome || 4);
+            measureOffset += Math.max(0, Math.round((this.tp[i + 1].pos1000 - this.tp[i].pos1000) / measureMs));
+        }
+        return measureOffset + Math.floor(tickIndex / ticksPerMeasure) + 1;
     }
 
     private locateTickWindow(time: number, timingPointIndex: number | null = null, tickIndex: number | null = null) {

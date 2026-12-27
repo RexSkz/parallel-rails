@@ -80,6 +80,8 @@ export default class WindowHitObject extends WindowBase {
     ringPulse: number;
     ringPulseColor: number;
     kiaiState: KiaiVisualState;
+    activeHeldSliders: Set<number>;
+    sliderHoldAura: Graphics;
 
     constructor(data: BeatmapData) {
         super();
@@ -113,6 +115,7 @@ export default class WindowHitObject extends WindowBase {
             beatPulse: 0,
             downbeatPulse: 0
         };
+        this.activeHeldSliders = new Set();
 
         this.judgementLine = new Graphics();
         this.judgementLine.label = 'LINE_JUDGEMENT';
@@ -121,6 +124,10 @@ export default class WindowHitObject extends WindowBase {
         this.judgementRing = new Graphics();
         this.judgementRing.label = 'RING_JUDGEMENT';
         this.stage.addChild(this.judgementRing);
+
+        this.sliderHoldAura = new Graphics();
+        this.sliderHoldAura.label = 'SLIDER_HOLD_AURA';
+        this.stage.addChild(this.sliderHoldAura);
 
         this.editableHighlight.frame.label = 'EDITABLE_HITOBJECT_FRAME';
         this.stage.addChild(this.editableHighlight.frame);
@@ -260,6 +267,7 @@ export default class WindowHitObject extends WindowBase {
         const w = window.innerWidth;
         const h = window.innerHeight;
         const renderedRailIndex = this.getRenderedRailIndex(this.lastUpdated);
+        const centerWorldRailIndex = Math.round(renderedRailIndex);
         const visibleCount = Math.ceil(h / RAIL_MARGIN) + 4;
         if (this.railGuideLines.length !== visibleCount * 2 + 1) {
             this.drawRailGuides();
@@ -268,10 +276,12 @@ export default class WindowHitObject extends WindowBase {
         const beatPulse = this.kiaiState.beatPulse;
         const downbeatPulse = this.kiaiState.downbeatPulse;
 
-        for (const guide of this.railGuideLines) {
+        for (let i = 0; i < this.railGuideLines.length; i++) {
+            const guide = this.railGuideLines[i];
+            guide.railIndex = centerWorldRailIndex + (i - visibleCount);
             const relIndex = guide.railIndex - renderedRailIndex;
             const distance = Math.abs(relIndex);
-            const alpha = Math.max(0.06, 1 - distance / 4.2);
+            const alpha = Math.max(0.14, 1 - Math.pow(distance / 6.8, 1.15));
             const highlight = Math.max(0, 1 - Math.pow(distance / 1.25, 2));
             const y = this.getRailY(relIndex, h);
 
@@ -291,26 +301,30 @@ export default class WindowHitObject extends WindowBase {
                 guide.sprite.moveTo(0, 0).lineTo(w, 0);
                 guide.sprite.stroke({ width: 2, color: CYBER_THEME.railWhite, alpha: Math.min(1, 0.85 + 0.15 * highlight) });
             } else {
-                const railColor = distance < 1.8 ? CYBER_THEME.railCyan : 0x94a3b8;
+                const isNear = distance < 2.6;
+                const isMid = distance < 3.8;
+                const railColor = isNear ? CYBER_THEME.railCyan : 0x94b4d1;
+                const lineWidth = isNear ? 1.4 : (isMid ? 1.2 : 1);
+                const strokeAlpha = isNear ? 0.54 : (isMid ? 0.42 : 0.28);
                 guide.sprite.moveTo(0, 0).lineTo(w, 0);
-                guide.sprite.stroke({ width: distance < 1.8 ? 1.4 : 1, color: railColor, alpha: distance < 1.8 ? 0.36 : 0.22 });
+                guide.sprite.stroke({ width: lineWidth, color: railColor, alpha: strokeAlpha });
                 // Subtle station tick marks along inactive rails
                 for (let tx = JUDGEMENT_LINE_LEFT + 120; tx < w - 40; tx += 120) {
                     guide.sprite.moveTo(tx, -3).lineTo(tx, 3);
                 }
-                guide.sprite.stroke({ width: 1, color: railColor, alpha: 0.24 });
+                guide.sprite.stroke({ width: 1, color: railColor, alpha: strokeAlpha * 0.65 });
             }
 
-            // Left-margin relative rail indicator (+2, +1, 0, -1, -2)
+            // Left-margin relative rail indicator (+4..+1, 00, -1..-4)
             const roundedRel = Math.round(relIndex);
-            const showLabel = Math.abs(roundedRel) <= 3 && y > TIME_RULER_WINDOW_HEIGHT + 16 && y < h - TIMING_WINDOW_HEIGHT - 24;
+            const showLabel = Math.abs(roundedRel) <= 4 && y > TIME_RULER_WINDOW_HEIGHT + 16 && y < h - TIMING_WINDOW_HEIGHT - 24;
             guide.indexLabel.visible = showLabel;
             if (showLabel) {
                 guide.indexLabel.text = roundedRel === 0 ? '00' : (roundedRel > 0 ? `+${roundedRel}` : `${roundedRel}`);
                 guide.indexLabel.x = 18;
                 guide.indexLabel.y = y;
-                guide.indexLabel.alpha = highlight > 0.3 ? 0.9 : Math.max(0.2, alpha * 0.55);
-                guide.indexLabel.style.fill = highlight > 0.3 ? CYBER_THEME.textCyan : CYBER_THEME.textMuted;
+                guide.indexLabel.alpha = highlight > 0.3 ? 0.92 : Math.max(0.28, alpha * 0.72);
+                guide.indexLabel.style.fill = highlight > 0.3 ? CYBER_THEME.textCyan : CYBER_THEME.textSecondary;
             }
         }
     }
@@ -361,6 +375,44 @@ export default class WindowHitObject extends WindowBase {
             color: 0xffffff,
             alpha: 0.95
         });
+
+        // Subtle luminous active-hold aura when holding a slider (or when flowing in editor)
+        this.sliderHoldAura.clear();
+        let activeSliderColor: number | null = null;
+        if (!this.isEditMode && this.activeHeldSliders.size > 0) {
+            for (const idx of this.activeHeldSliders) {
+                const obj = this.hitObjects[idx];
+                if (obj) {
+                    activeSliderColor = obj.color === 1 ? CYBER_THEME.amber : CYBER_THEME.emerald;
+                    break;
+                }
+            }
+        } else if (this.isEditMode) {
+            for (const obj of this.hitObjects) {
+                if (obj.type === 1 && this.lastUpdated >= obj.pos1000 && this.lastUpdated <= obj.pos1000 + (obj.last || 0)) {
+                    activeSliderColor = obj.color === 1 ? CYBER_THEME.amber : CYBER_THEME.emerald;
+                    break;
+                }
+            }
+        }
+        if (activeSliderColor !== null) {
+            const breathe = 0.5 + 0.5 * Math.sin(performance.now() * 0.018);
+            const auraR = HITOBJ_CIRCLE_RADIUS + 8 + breathe * 6;
+            this.sliderHoldAura.circle(JUDGEMENT_LINE_LEFT, activeY, auraR + 6).fill({
+                color: activeSliderColor,
+                alpha: 0.14 + breathe * 0.08
+            });
+            this.sliderHoldAura.circle(JUDGEMENT_LINE_LEFT, activeY, auraR).stroke({
+                width: 2.2,
+                color: activeSliderColor,
+                alpha: 0.65 + breathe * 0.25
+            });
+            this.sliderHoldAura.circle(JUDGEMENT_LINE_LEFT, activeY, HITOBJ_CIRCLE_RADIUS + 2).stroke({
+                width: 1.5,
+                color: 0xffffff,
+                alpha: 0.72
+            });
+        }
     }
 
     getRenderedRailIndex(time1000: number): number {
@@ -386,31 +438,69 @@ export default class WindowHitObject extends WindowBase {
         const railY = this.getRailY(sprite.railIndex - renderedRailIndex, window.innerHeight);
         const positionX = calculateHitObjectX(sprite.bpm1000, obj.pos1000, time1000);
         sprite.railY = railY;
+
         if (obj.type === 1) {
-            this.refreshSliderGeometry(sprite, obj, time1000);
-        }
-        const sliderTailTime1000 = obj.pos1000 + (obj.last || 0);
-        const sliderExpired = obj.type === 1 && sprite.hitDone && time1000 > sliderTailTime1000 + 220;
-        if (shouldShowEditorGhost(positionX) && this.isEditMode) {
-            const t = calculateEditorGhostProgress(sprite.bpm1000, positionX);
-            if (t <= 1) {
-                const scale = G.animation.EASE_OUT_QUAD(this.circleDefaultScale, 3 * this.circleDefaultScale, t);
-                sprite.scale.set(scale, scale);
-                sprite.alpha = 1 - t;
-                sprite.x = JUDGEMENT_LINE_LEFT;
+            const tailTime1000 = obj.pos1000 + (obj.last || 0);
+            const tailX = calculateHitObjectX(sprite.bpm1000, tailTime1000, time1000);
+            const isHeldInPlay = !this.isEditMode && this.activeHeldSliders.has(index);
+            const isFlowingInEdit = this.isEditMode && positionX <= JUDGEMENT_LINE_LEFT && tailX >= JUDGEMENT_LINE_LEFT;
+            const isClippedAtJudgement = (isHeldInPlay || isFlowingInEdit) && !sprite.hitDone;
+
+            if (this.isEditMode && tailX < JUDGEMENT_LINE_LEFT) {
+                // Editor ghost: only expand & fade AFTER the slider tail passes the judgement line
+                this.refreshSliderGeometry(sprite, obj, time1000, true, 0);
+                const t = calculateEditorGhostProgress(sprite.bpm1000, tailX);
+                if (t <= 1) {
+                    const scale = G.animation.EASE_OUT_QUAD(this.circleDefaultScale, 3 * this.circleDefaultScale, t);
+                    sprite.scale.set(scale, scale);
+                    sprite.alpha = 1 - t;
+                    sprite.x = JUDGEMENT_LINE_LEFT;
+                    sprite.y = railY;
+                    sprite.visible = true;
+                } else {
+                    sprite.visible = false;
+                }
+            } else if (isClippedAtJudgement) {
+                // Flowing smoothly into judgement ring: hide passed left portion, show subtle hold glow
+                const visibleStartX = Math.max(positionX, JUDGEMENT_LINE_LEFT);
+                const remainingLen = Math.max(0, tailX - visibleStartX);
+                this.refreshSliderGeometry(sprite, obj, time1000, true, remainingLen);
+                sprite.x = visibleStartX;
                 sprite.y = railY;
+                sprite.scale.set(this.circleDefaultScale, this.circleDefaultScale);
+                sprite.alpha = 1;
                 sprite.visible = true;
-            } else {
+            } else if (!sprite.hitDone) {
+                const fullLen = Math.max(0, tailX - positionX);
+                this.refreshSliderGeometry(sprite, obj, time1000, false, fullLen);
+                sprite.x = positionX;
+                sprite.y = railY;
+                sprite.scale.set(this.circleDefaultScale, this.circleDefaultScale);
+                sprite.alpha = 1;
+                sprite.visible = true;
+            } else if (time1000 > tailTime1000 + 450) {
                 sprite.visible = false;
             }
-        } else if (!sprite.hitDone && !sliderExpired) {
-            sprite.x = positionX;
-            sprite.y = railY;
-            sprite.scale.set(this.circleDefaultScale, this.circleDefaultScale);
-            sprite.alpha = 1;
-            sprite.visible = true;
-        } else if (sliderExpired) {
-            sprite.visible = false;
+        } else {
+            if (shouldShowEditorGhost(positionX) && this.isEditMode) {
+                const t = calculateEditorGhostProgress(sprite.bpm1000, positionX);
+                if (t <= 1) {
+                    const scale = G.animation.EASE_OUT_QUAD(this.circleDefaultScale, 3 * this.circleDefaultScale, t);
+                    sprite.scale.set(scale, scale);
+                    sprite.alpha = 1 - t;
+                    sprite.x = JUDGEMENT_LINE_LEFT;
+                    sprite.y = railY;
+                    sprite.visible = true;
+                } else {
+                    sprite.visible = false;
+                }
+            } else if (!sprite.hitDone) {
+                sprite.x = positionX;
+                sprite.y = railY;
+                sprite.scale.set(this.circleDefaultScale, this.circleDefaultScale);
+                sprite.alpha = 1;
+                sprite.visible = true;
+            }
         }
         const label = this.railDeltaText.get(index);
         if (label) {
@@ -529,15 +619,25 @@ export default class WindowHitObject extends WindowBase {
     }
 
     objectHit(index: number, hitJudgement: number) {
-        animateHitObjectJudgement(this.hitObjectSpriteList[index], hitJudgement, this.circleDefaultScale);
+        const obj = this.hitObjects[index];
+        const sprite = this.hitObjectSpriteList[index];
+        const wasHeldSlider = this.activeHeldSliders.has(index);
+        this.activeHeldSliders.delete(index);
+        if (obj?.type === 1 && sprite && wasHeldSlider && hitJudgement > 0) {
+            // Collapse remaining bar to zero right at judgement ring so tail burst expands cleanly from the ring
+            this.refreshSliderGeometry(sprite, obj, this.lastUpdated, true, 0);
+            sprite.x = JUDGEMENT_LINE_LEFT;
+        }
+        animateHitObjectJudgement(sprite, hitJudgement, this.circleDefaultScale);
     }
 
     markSliderHeadHit(index: number) {
+        this.activeHeldSliders.add(index);
         const sprite = this.hitObjectSpriteList[index];
         if (!sprite) {
             return;
         }
-        sprite.alpha = 0.85;
+        sprite.alpha = 1;
     }
 
     insertHitObjectAt(index: number, obj: HitObject) {
@@ -794,18 +894,21 @@ export default class WindowHitObject extends WindowBase {
         return draft;
     }
 
-    refreshSliderGeometry(sprite: HitObjectSprite, obj: HitObject, time1000: number) {
+    refreshSliderGeometry(sprite: HitObjectSprite, obj: HitObject, time1000: number, activeHold = false, overrideLength?: number) {
         const tailX = calculateHitObjectX(sprite.bpm1000, obj.pos1000 + (obj.last || 0), time1000);
         const headX = calculateHitObjectX(sprite.bpm1000, obj.pos1000, time1000);
-        const length = Math.max(HITOBJ_CIRCLE_RADIUS * 2, tailX - headX);
+        const length = overrideLength !== undefined
+            ? Math.max(0, overrideLength)
+            : Math.max(0, tailX - headX);
         const bar = sprite.children.find(child => child.label === `SLIDER_BAR_${obj.pos1000}`) as Container | undefined;
         const endCap = sprite.children[2] || null;
         if (bar) {
             const colorPath = this.colors[obj.color ?? 0];
-            populateSliderMiddle(bar, colorPath, Math.max(0, length));
+            populateSliderMiddle(bar, colorPath, length, activeHold);
         }
         if (endCap) {
             endCap.x = length;
+            endCap.visible = length > 2;
         }
     }
 

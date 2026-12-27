@@ -88,29 +88,44 @@ function createCircleBody(palette: NotePalette, labelSuffix: string): Container 
     return body;
 }
 
-export function populateSliderMiddle(middle: Container, colorPath: string, width: number) {
+export function populateSliderMiddle(middle: Container, colorPath: string, width: number, activeHold = false) {
     const children = middle.removeChildren();
     for (const child of children) {
         child.destroy();
+    }
+    if (width <= 1) {
+        return;
     }
     const safeWidth = Math.max(width, 2);
     const palette = getPaletteFromColorPath(colorPath);
     const r = HITOBJ_CIRCLE_RADIUS;
     const g = new Graphics();
 
-    // Soft outer glow
-    g.rect(0, -r - 3, safeWidth, (r + 3) * 2).fill({ color: palette.glow, alpha: 0.14 });
+    // Soft outer glow (brighter while actively held)
+    g.rect(0, -r - (activeHold ? 6 : 3), safeWidth, (r + (activeHold ? 6 : 3)) * 2).fill({
+        color: palette.glow,
+        alpha: activeHold ? 0.28 : 0.14
+    });
     // Translucent dark body
-    g.rect(0, -r + 2, safeWidth, (r - 2) * 2).fill({ color: palette.core, alpha: 0.72 });
+    g.rect(0, -r + 2, safeWidth, (r - 2) * 2).fill({
+        color: palette.core,
+        alpha: activeHold ? 0.82 : 0.72
+    });
     // Center energy conduit
-    g.rect(0, -r * 0.34, safeWidth, r * 0.68).fill({ color: palette.ring, alpha: 0.34 });
-    g.rect(0, -1.5, safeWidth, 3).fill({ color: palette.stream, alpha: 0.8 });
+    g.rect(0, -r * 0.34, safeWidth, r * 0.68).fill({
+        color: palette.ring,
+        alpha: activeHold ? 0.56 : 0.34
+    });
+    g.rect(0, activeHold ? -2.5 : -1.5, safeWidth, activeHold ? 5 : 3).fill({
+        color: activeHold ? 0xffffff : palette.stream,
+        alpha: activeHold ? 0.95 : 0.8
+    });
 
     // Top & bottom neon rails
-    g.rect(0, -r + 1, safeWidth, 2.5).fill({ color: palette.ring, alpha: 0.96 });
-    g.rect(0, r - 3.5, safeWidth, 2.5).fill({ color: palette.ring, alpha: 0.96 });
-    g.rect(0, -r + 3.5, safeWidth, 1).fill({ color: palette.inner, alpha: 0.65 });
-    g.rect(0, r - 4.5, safeWidth, 1).fill({ color: palette.inner, alpha: 0.65 });
+    g.rect(0, -r + 1, safeWidth, 2.5).fill({ color: palette.ring, alpha: 0.98 });
+    g.rect(0, r - 3.5, safeWidth, 2.5).fill({ color: palette.ring, alpha: 0.98 });
+    g.rect(0, -r + 3.5, safeWidth, 1).fill({ color: palette.inner, alpha: activeHold ? 0.92 : 0.65 });
+    g.rect(0, r - 4.5, safeWidth, 1).fill({ color: palette.inner, alpha: activeHold ? 0.92 : 0.65 });
 
     middle.addChild(g);
 }
