@@ -43,7 +43,7 @@ export default class Viewport {
         const realW = typeof window !== 'undefined' ? Math.max(1, window.innerWidth) : DESIGN_WIDTH;
         const realH = typeof window !== 'undefined' ? Math.max(1, window.innerHeight) : DESIGN_HEIGHT;
         const rawScale = Math.min(realW / DESIGN_WIDTH, realH / DESIGN_HEIGHT);
-        const scale = Math.min(4, Math.max(0.25, Number.isFinite(rawScale) ? rawScale : 1));
+        const scale = Math.min(4, Math.max(0.15, Number.isFinite(rawScale) ? rawScale : 1));
 
         this.realWidth = realW;
         this.realHeight = realH;
@@ -135,7 +135,13 @@ export default class Viewport {
         this.syncCssVars();
         this.syncPortraitOverlay();
         if (G.renderer) {
-            G.renderer.resize(this.realWidth, this.realHeight);
+            const dpr = typeof window !== 'undefined' ? Math.min(3, Math.max(1, window.devicePixelRatio || 1)) : 1;
+            G.renderer.resize(this.realWidth, this.realHeight, dpr);
+            const canvas = G.renderer.canvas;
+            if (canvas) {
+                canvas.style.width = `${this.realWidth}px`;
+                canvas.style.height = `${this.realHeight}px`;
+            }
         }
         if (G.rootStage) {
             G.rootStage.scale.set(this.scale, this.scale);

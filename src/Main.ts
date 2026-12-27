@@ -42,15 +42,15 @@ class ParallelRails {
             height: window.innerHeight,
             antialias: false,
             backgroundAlpha: 0,
-            resolution: window.devicePixelRatio || 1
+            autoDensity: true,
+            resolution: Math.min(3, Math.max(1, window.devicePixelRatio || 1))
         });
         const canvas = G.renderer.canvas;
         // set renderer to fullscreen
-        canvas.style.position = 'absolute';
+        canvas.style.position = 'fixed';
         canvas.style.top = '0';
         canvas.style.left = '0';
-        canvas.style.right = '0';
-        canvas.style.bottom = '0';
+        canvas.style.display = 'block';
         G.viewport.syncNow();
         G.viewport.bindResizeListener();
         // append the canvas of renderer's view to page
