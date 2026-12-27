@@ -21,6 +21,8 @@ export default class Viewport {
     private lastRunAt: number;
     private trailingTimer: number | null;
     private listeners: Set<() => void>;
+    private portraitOverlay: HTMLDivElement | null;
+    private portraitDismissed: boolean;
 
     constructor() {
         this.realWidth = DESIGN_WIDTH;
@@ -32,6 +34,8 @@ export default class Viewport {
         this.lastRunAt = 0;
         this.trailingTimer = null;
         this.listeners = new Set();
+        this.portraitOverlay = null;
+        this.portraitDismissed = false;
         this.recomputeMetrics();
     }
 
@@ -62,9 +66,74 @@ export default class Viewport {
         root.setProperty('--pr-timeline-clearance', `${Math.round(68 * this.scale)}px`);
     }
 
+    private isMobileDevice(): boolean {
+        if (typeof navigator === 'undefined' || typeof window === 'undefined') {
+            return false;
+        }
+        if (/Android|iPhone|iPad|iPod|Mobile|HarmonyOS|MicroMessenger/i.test(navigator.userAgent)) {
+            return true;
+        }
+        const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+        const fine = window.matchMedia?.('(pointer: fine)').matches ?? false;
+        if (coarse && !fine) {
+            return true;
+        }
+        const hoverNone = window.matchMedia?.('(hover: none)').matches ?? false;
+        return hoverNone && navigator.maxTouchPoints > 0;
+    }
+
+    private syncPortraitOverlay() {
+        if (typeof document === 'undefined' || !document.body) {
+            return;
+        }
+        const isPortrait = this.realHeight > this.realWidth * 1.02;
+        if (!isPortrait) {
+            // Reset dismissal once rotated to landscape so rotating back prompts again
+            this.portraitDismissed = false;
+            if (this.portraitOverlay) {
+                this.portraitOverlay.hidden = true;
+            }
+            return;
+        }
+        if (!this.isMobileDevice() || this.portraitDismissed) {
+            if (this.portraitOverlay) {
+                this.portraitOverlay.hidden = true;
+            }
+            return;
+        }
+        if (!this.portraitOverlay || !document.body.contains(this.portraitOverlay)) {
+            const overlay = document.createElement('div');
+            overlay.id = 'parallel-rails-portrait-guard';
+            overlay.className = 'portrait-guard-overlay';
+            overlay.innerHTML = `
+                <div class="portrait-guard-card">
+                    <div class="portrait-guard-badge">ORIENTATION // LANDSCAPE</div>
+                    <div class="portrait-guard-icon" aria-hidden="true">
+                        <div class="portrait-guard-phone">
+                            <span class="portrait-guard-screen"></span>
+                        </div>
+                    </div>
+                    <h2 class="portrait-guard-title">请将设备切换为横屏</h2>
+                    <p class="portrait-guard-desc">横屏模式下可展示完整的多轨视野与更舒适的触控键盘布局</p>
+                    <button type="button" class="portrait-guard-dismiss">暂以竖屏继续</button>
+                </div>
+            `;
+            const dismissBtn = overlay.querySelector('.portrait-guard-dismiss') as HTMLButtonElement | null;
+            dismissBtn?.addEventListener('click', (event) => {
+                event.stopPropagation();
+                this.portraitDismissed = true;
+                overlay.hidden = true;
+            });
+            document.body.appendChild(overlay);
+            this.portraitOverlay = overlay;
+        }
+        this.portraitOverlay.hidden = false;
+    }
+
     syncNow() {
         this.recomputeMetrics();
         this.syncCssVars();
+        this.syncPortraitOverlay();
         if (G.renderer) {
             G.renderer.resize(this.realWidth, this.realHeight);
         }

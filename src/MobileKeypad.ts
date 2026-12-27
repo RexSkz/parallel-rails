@@ -110,11 +110,12 @@ function getLayoutForScene(sceneName: string): SceneKeypadLayout | null {
             return {
                 sceneTitle: 'Result',
                 variant: 'compact',
-                mainCols: 10,
+                mainCols: 12,
                 mainRows: 1,
                 keys: [
-                    { label: 'Esc', keyCode: K.ESC, row: 1, colStart: 1, colSpan: 4, tone: 'danger' },
-                    { label: 'Enter', keyCode: K.ENTER, row: 1, colStart: 6, colSpan: 5, tone: 'accent' }
+                    { label: 'Esc', keyCode: K.ESC, row: 1, colStart: 1, colSpan: 3, tone: 'danger' },
+                    { label: 'R', sublabel: 'Replay', keyCode: K.R, row: 1, colStart: 4, colSpan: 4, tone: 'bonus' },
+                    { label: 'Enter', keyCode: K.ENTER, row: 1, colStart: 8, colSpan: 5, tone: 'accent' }
                 ]
             };
         case 'SceneGaming':

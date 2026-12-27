@@ -423,22 +423,31 @@ body {
 /* Draggable mobile QWERTY floating keypad */
 .mobile-keypad {
     position: fixed;
-    z-index: 9000;
+    z-index: 2147483000;
     right: 12px;
     bottom: 12px;
-    background: rgba(10, 17, 30, 0.8);
-    border: 1px solid rgba(56, 189, 248, 0.34);
-    border-radius: 11px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.52);
+    width: 33.33vw;
+    max-width: 33.33vw;
+    max-height: 33.33vh;
+    display: flex;
+    flex-direction: column;
+    background: rgba(10, 17, 30, 0.84);
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    border-radius: 12px;
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.56);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
-    padding: 5px 6px 6px;
+    padding: 6px 8px 8px;
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
-    max-width: calc(100vw - 20px);
     box-sizing: border-box;
+    overflow: hidden;
+}
+.mobile-keypad[data-variant="gaming"],
+.mobile-keypad[data-variant="editor"] {
+    height: 33.33vh;
 }
 .mobile-keypad[hidden] {
     display: none !important;
@@ -448,7 +457,9 @@ body {
     border-color: rgba(56, 232, 255, 0.85);
 }
 .mobile-keypad.is-collapsed {
-    padding: 3px 6px;
+    width: auto;
+    height: auto;
+    padding: 4px 8px;
 }
 .mobile-keypad.is-collapsed .mobile-keypad-body {
     display: none;
@@ -506,69 +517,77 @@ body {
     color: #fff;
 }
 .mobile-keypad-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
     display: flex;
     align-items: stretch;
-    gap: 8px;
+    gap: 6px;
     touch-action: none;
 }
 .mobile-keypad-grid {
-    --cell-w: 22px;
-    --cell-h: 34px;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
     display: grid;
-    grid-template-columns: repeat(var(--cols), var(--cell-w));
-    grid-template-rows: repeat(var(--rows), var(--cell-h));
-    gap: 4px;
+    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+    gap: 5px;
     touch-action: none;
 }
 .mobile-keypad[data-variant="gaming"] .mobile-keypad-grid {
-    --cell-w: clamp(22px, 3.2vw, 28px);
-    --cell-h: clamp(38px, 6vh, 46px);
-    gap: 5px;
-    grid-template-rows: 26px var(--cell-h) calc(var(--cell-h) - 4px);
+    gap: 6px;
+    grid-template-rows: 0.55fr 1.3fr 1.15fr;
 }
 .mobile-keypad[data-variant="editor"] .mobile-keypad-grid {
-    --cell-w: clamp(14px, 2.05vw, 20px);
-    --cell-h: clamp(26px, 4.4vh, 32px);
     gap: 3px;
 }
+.mobile-keypad[data-variant="editor"] .mobile-keypad-grid-main {
+    flex: 16 1 0;
+}
+.mobile-keypad[data-variant="editor"] .mobile-keypad-grid-nav {
+    flex: 6 1 0;
+}
 .mobile-keypad[data-variant="compact"] .mobile-keypad-grid {
-    --cell-w: clamp(18px, 2.6vw, 24px);
-    --cell-h: clamp(32px, 5vh, 38px);
-    gap: 4px;
+    gap: 6px;
+    grid-template-rows: repeat(var(--rows), minmax(36px, calc((33.33vh - 46px) / var(--rows))));
 }
 .mobile-keypad-grid-nav {
-    padding-left: 7px;
-    border-left: 1px solid rgba(56, 189, 248, 0.2);
+    padding-left: 6px;
+    border-left: 1px solid rgba(56, 189, 248, 0.22);
 }
 .mobile-keypad button.mobile-keypad-key {
     min-width: 0;
+    min-height: 0;
     width: 100%;
     height: 100%;
-    padding: 0 3px;
+    padding: 0 2px;
     margin: 0;
-    border-radius: 6px;
-    border: 1px solid rgba(148, 180, 209, 0.32);
-    background: rgba(15, 29, 51, 0.72);
+    border-radius: 7px;
+    border: 1px solid rgba(148, 180, 209, 0.34);
+    background: rgba(15, 29, 51, 0.74);
     color: #f0f7ff;
     font-family: Consolas, Roboto, Helvetica, sans-serif;
-    font-size: 12px;
+    font-size: clamp(11px, 1.2vw, 16px);
     font-weight: 600;
     line-height: 1.05;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 1px;
+    gap: 2px;
     touch-action: none;
     position: relative;
     cursor: pointer;
+    overflow: hidden;
     transition: transform 0.05s ease, background-color 0.06s ease, border-color 0.06s ease, box-shadow 0.06s ease;
 }
 .mobile-keypad[data-variant="gaming"] button.mobile-keypad-key {
-    font-size: 14px;
+    font-size: clamp(13px, 1.55vw, 20px);
+    border-radius: 8px;
 }
 .mobile-keypad[data-variant="editor"] button.mobile-keypad-key {
-    font-size: 11px;
+    font-size: clamp(9px, 0.92vw, 13px);
     border-radius: 5px;
 }
 .mobile-keypad button.mobile-keypad-key:focus {
@@ -871,4 +890,98 @@ body {
 }
 .editor-token-confirm:hover {
     background: rgba(56, 189, 248, 0.38);
+}
+
+/* Mobile Portrait Orientation Guard Overlay */
+.portrait-guard-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483500;
+    background: rgba(6, 11, 20, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    box-sizing: border-box;
+    touch-action: none;
+}
+.portrait-guard-overlay[hidden] {
+    display: none !important;
+}
+.portrait-guard-card {
+    width: min(340px, 100%);
+    padding: 28px 24px 22px;
+    border-radius: 16px;
+    border: 1px solid rgba(56, 189, 248, 0.48);
+    background: rgba(11, 21, 38, 0.94);
+    box-shadow: 0 20px 56px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(103, 232, 249, 0.35);
+    text-align: center;
+    color: #f0f7ff;
+}
+.portrait-guard-badge {
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: #67e8f9;
+    margin-bottom: 18px;
+}
+.portrait-guard-icon {
+    height: 76px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+}
+.portrait-guard-phone {
+    width: 36px;
+    height: 60px;
+    border-radius: 8px;
+    border: 2px solid #38e8ff;
+    background: rgba(56, 232, 255, 0.1);
+    box-shadow: 0 0 18px rgba(56, 232, 255, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: portrait-rotate-hint 2.2s ease-in-out infinite;
+}
+.portrait-guard-screen {
+    width: 24px;
+    height: 40px;
+    border-radius: 3px;
+    border: 1px solid rgba(250, 204, 21, 0.65);
+    background: linear-gradient(180deg, rgba(56, 232, 255, 0.22), rgba(250, 204, 21, 0.14));
+}
+@keyframes portrait-rotate-hint {
+    0%, 20% { transform: rotate(0deg); }
+    50%, 75% { transform: rotate(-90deg); }
+    100% { transform: rotate(0deg); }
+}
+.portrait-guard-title {
+    margin: 0 0 8px;
+    font-size: 19px;
+    font-weight: 700;
+    color: #f8fafc;
+}
+.portrait-guard-desc {
+    margin: 0 0 20px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #94b4d1;
+}
+.portrait-guard-dismiss {
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 180, 209, 0.32);
+    background: rgba(15, 29, 51, 0.72);
+    color: #94b4d1;
+    font-size: 12px;
+    cursor: pointer;
+}
+.portrait-guard-dismiss:active {
+    border-color: #67e8f9;
+    color: #fff;
 }
