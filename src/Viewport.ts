@@ -58,7 +58,7 @@ export default class Viewport {
         // Exact real-pixel offsets aligned with scaled PixiJS chrome (1280x960 logical baseline)
         root.setProperty('--pr-header-top', `${Math.round(14 * this.scale)}px`);
         root.setProperty('--pr-gaming-hud-bottom', `${Math.round(78 * this.scale)}px`);
-        root.setProperty('--pr-editor-bar-top', `${Math.round(124 * this.scale)}px`);
+        root.setProperty('--pr-editor-bar-top', `${Math.round(126 * this.scale)}px`);
         root.setProperty('--pr-timeline-clearance', `${Math.round(68 * this.scale)}px`);
     }
 

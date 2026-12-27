@@ -553,6 +553,9 @@ export default class WindowKiaiVfx extends WindowBase {
                 continue;
             }
             const y = activeRailY + s.railOffset * RAIL_MARGIN;
+            if (G.sceneName === 'SceneEditor' && y <= G.constant.TIME_RULER_WINDOW_HEIGHT + 6) {
+                continue;
+            }
             const alpha = Math.min(1, s.alpha * this.intensity);
             const headX = s.x;
 

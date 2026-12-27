@@ -149,14 +149,8 @@ export default class SceneEditor extends SceneBase {
         });
         this.kiaiVfx = new WindowKiaiVfx();
         this.addWindow(this.kiaiVfx);
-        this.addWindow(this.timeRulerWindow = new WindowTimeRuler());
         this.timingWindow = new WindowTiming(0, this.data.duration = this.audio.buffer.duration);
         this.addWindow(this.timingWindow);
-        this.stage.addChild(G.graphics.createText(`EDITING // ${this.music.artist} - ${this.music.name}\n[H] Help  ·  [\`] Timing  ·  [SPACE] Play/Pause`, {
-            fontFamily: CYBER_THEME.fontMono,
-            fontSize: 12,
-            fill: CYBER_THEME.textCyan
-        }, { x: 18, y: 14 }));
         const loaded = await loadBeatmap(this.music);
         if (loaded) {
             const sanitized = sanitizeBeatmapData({
@@ -187,6 +181,14 @@ export default class SceneEditor extends SceneBase {
         this.tpWindow.style.visibility = 'hidden';
         this.hitObjectWindow = new WindowHitObject(this.data);
         this.addWindow(this.hitObjectWindow);
+        // Layer the top DAW ruler + header text + key-state pill ABOVE hitObjectWindow
+        // so scrolling rails, notes, and bonus curves never cross over the mini overview track.
+        this.addWindow(this.timeRulerWindow = new WindowTimeRuler());
+        this.stage.addChild(G.graphics.createText(`EDITING // ${this.music.artist} - ${this.music.name}\n[H] Help  ·  [\`] Timing  ·  [SPACE] Play/Pause`, {
+            fontFamily: CYBER_THEME.fontMono,
+            fontSize: 12,
+            fill: CYBER_THEME.textCyan
+        }, { x: 18, y: 10 }));
         this.keyStateWindow = new WindowKeyState();
         this.addWindow(this.keyStateWindow);
         this.helpWindow = new WindowHelp([

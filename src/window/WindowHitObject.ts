@@ -292,6 +292,12 @@ export default class WindowHitObject extends WindowBase {
             guide.sprite.y = y;
             guide.sprite.alpha = alpha;
 
+            // In editor mode, keep rails completely clear of the top DAW header & mini overview track
+            if (this.isEditMode && y <= TIME_RULER_WINDOW_HEIGHT + 4) {
+                guide.indexLabel.visible = false;
+                continue;
+            }
+
             if (highlight > 0.02) {
                 const kiaiBoost = kiaiIntensity * (0.25 + beatPulse * 0.45);
                 const haloColor = downbeatPulse > 0.3 && kiaiIntensity > 0.2 ? CYBER_THEME.kiaiGold : 0xffffff;

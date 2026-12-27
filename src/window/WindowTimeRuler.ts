@@ -32,10 +32,14 @@ export default class WindowTimeRuler extends WindowBase {
         this.shadow = new Graphics();
         this.shadow.label = 'RECT_SHADOW';
         this.shadow.rect(0, 0, 10000, TIME_RULER_WINDOW_HEIGHT).fill(CYBER_THEME.panelBg);
-        this.shadow.alpha = 0.78;
+        this.shadow.alpha = 0.9;
         this.stage.addChild(this.shadow);
         this.shadowBorder = new Graphics();
         this.shadowBorder.label = 'LINE_SHADOW_BORDER_BOTTOM';
+        // Subtle divider separating top header chrome (y=0..50) from the unobstructed mini-note lane (y=50..80)
+        this.shadowBorder.moveTo(0, 50);
+        this.shadowBorder.lineTo(10000, 50);
+        this.shadowBorder.stroke({ width: 1, color: CYBER_THEME.panelBorder, alpha: 0.22 });
         this.shadowBorder.moveTo(0, TIME_RULER_WINDOW_HEIGHT);
         this.shadowBorder.lineTo(10000, TIME_RULER_WINDOW_HEIGHT);
         this.shadowBorder.stroke({ width: 1.5, color: CYBER_THEME.railCyan, alpha: 0.45 });
@@ -74,7 +78,7 @@ export default class WindowTimeRuler extends WindowBase {
         const g = this.miniObjectsGraphics;
         g.clear();
         const w = G.viewport.width;
-        const laneY = -12;
+        const laneY = -15;
 
         // Subtle horizontal overview track rail
         g.moveTo(0, laneY).lineTo(w, laneY);
