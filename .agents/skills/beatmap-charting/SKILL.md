@@ -104,6 +104,14 @@ Every `.pr` file contains `{ "timingPoints": [...], "hitObjects": [...] }`.
   - **Drops / Kiai**: release full energy with denser patterns, rapid streams,
     call-and-response bursts, and bold rail switches.
 
+### Natural Ending & Outro Restraint (Do NOT Over-Chart Fade-Outs)
+- End the chart at the **natural musical resolution** (e.g., the final chord
+  hit, final cadence, or first exhale after the last Kiai), NOT by forcibly
+  filling every audible tail or volume fade-out until silence.
+- Leave quiet lingering reverb, fading piano echoes, or volume-faded synth
+  outros un-charted so the song closes with poise and emotional resonance.
+- Settle cumulative rail travel cleanly back to `0` by that natural ending bar.
+
 ### Purposeful Sliders
 - Whenever a sustained element (pad, strings, synth lead, bass glide, vocal
   hold) lasts **≥ 1/2 measure (≥ 2 beats)**, prefer a `Slider` (`type: 1`) over
