@@ -141,7 +141,8 @@ export async function loadBeatmap(music: MusicMeta): Promise<LoadedBeatmapResult
         }
     }
 
-    const res = await fetch(`songs/${music.pr}`);
+    const staticUrl = `songs/${music.pr}${music.pr.includes('?') ? '&' : '?'}t=${Date.now()}`;
+    const res = await fetch(staticUrl, { cache: 'no-store' });
     if (!res.ok) {
         console.error(`Get PR file '${music.artist} - ${music.name}' failed, code ${res.status}`);
         return null;
