@@ -96,6 +96,7 @@ export default class WindowKiaiVfx extends WindowBase {
     private lastKiaiTpKey: string | null;
     private lastTime1000: number;
     private lastBeatNumber: number;
+    private lastHalfBeatNumber: number;
     private hitEnergy: number;
     private shockwaves: Shockwave[];
     private streaks: RailStreak[];
@@ -154,6 +155,7 @@ export default class WindowKiaiVfx extends WindowBase {
         this.lastKiaiTpKey = null;
         this.lastTime1000 = -Infinity;
         this.lastBeatNumber = Number.MIN_SAFE_INTEGER;
+        this.lastHalfBeatNumber = Number.MIN_SAFE_INTEGER;
         this.hitEnergy = 0;
         this.shockwaves = [];
         this.streaks = [];
@@ -268,10 +270,14 @@ export default class WindowKiaiVfx extends WindowBase {
             const beatInMeasure = ((beatNumber % metronome) + metronome) % metronome;
             downbeatPulse = beatInMeasure === 0 ? beatPulse : 0;
 
+            const halfBeatNumber = Math.floor(beatFloat * 2);
             if (isKiai && beatNumber !== this.lastBeatNumber && time1000 >= 0) {
                 this.onKiaiBeat(w, activeRailY, beatInMeasure === 0);
+            } else if (isKiai && halfBeatNumber !== this.lastHalfBeatNumber && (halfBeatNumber & 1) === 1 && time1000 >= 0) {
+                this.spawnParallelRailStreaks(w, 2, false);
             }
             this.lastBeatNumber = beatNumber;
+            this.lastHalfBeatNumber = halfBeatNumber;
         }
 
         this.hitEnergy *= 0.88;
@@ -361,6 +367,9 @@ export default class WindowKiaiVfx extends WindowBase {
                 });
             }
         }
+
+        // Launch an immediate opening salvo of high-speed light streaks along parallel rails
+        this.spawnParallelRailStreaks(w, 8, true);
     }
 
     private drawCornerMist() {
@@ -442,6 +451,32 @@ export default class WindowKiaiVfx extends WindowBase {
         g.poly(verts).fill({ color: 0xffffff, alpha });
     }
 
+    private spawnParallelRailStreaks(w: number, count: number, emphasizeGold: boolean) {
+        const candidateRails = [-4, -3, -2, -1, 1, 2, 3, 4];
+        // Shuffle rails so simultaneous streaks spread cleanly across different parallel tracks
+        for (let i = candidateRails.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = candidateRails[i];
+            candidateRails[i] = candidateRails[j];
+            candidateRails[j] = tmp;
+        }
+        for (let i = 0; i < count; i++) {
+            const railOffset = candidateRails[i % candidateRails.length];
+            const fromLeft = Math.random() < 0.5;
+            const useGold = (emphasizeGold && i % 2 === 0) || (!emphasizeGold && Math.random() < 0.24);
+            const distanceFade = Math.max(0.62, 1 - (Math.abs(railOffset) - 1) * 0.11);
+            this.streaks.push({
+                x: fromLeft ? -40 - Math.random() * 140 : w + 40 + Math.random() * 140,
+                railOffset,
+                speed: 22 + Math.random() * 18,
+                length: 165 + Math.random() * 185,
+                alpha: (0.72 + Math.random() * 0.22) * distanceFade * (emphasizeGold ? 1.08 : 0.96),
+                color: useGold ? CYBER_THEME.kiaiGold : (i % 3 === 0 ? 0x7dd3fc : CYBER_THEME.railCyan),
+                direction: fromLeft ? 1 : -1
+            });
+        }
+    }
+
     private onKiaiBeat(w: number, activeRailY: number, isDownbeat: boolean) {
         // Harmonic shockwave on judgement target
         this.shockwaves.push({
@@ -454,21 +489,8 @@ export default class WindowKiaiVfx extends WindowBase {
             lineWidth: isDownbeat ? 2.5 : 1.5
         });
 
-        // Traveling high-speed light streaks along parallel rails
-        const streakCount = isDownbeat ? 4 : 2;
-        for (let i = 0; i < streakCount; i++) {
-            const railOffset = Math.floor(Math.random() * 5) - 2; // -2..+2
-            const fromLeft = i % 2 === 0;
-            this.streaks.push({
-                x: fromLeft ? -120 : w + 120,
-                railOffset,
-                speed: 18 + Math.random() * 14,
-                length: 90 + Math.random() * 130,
-                alpha: (railOffset === 0 ? 0.52 : 0.32) * (isDownbeat ? 1.2 : 0.9),
-                color: isDownbeat && i === 0 ? CYBER_THEME.kiaiGold : CYBER_THEME.railCyan,
-                direction: fromLeft ? 1 : -1
-            });
-        }
+        // High-speed neon light streaks racing along non-zero parallel rails
+        this.spawnParallelRailStreaks(w, isDownbeat ? 6 : 4, isDownbeat);
     }
 
     private drawEdgeAura(w: number, h: number, beatPulse: number, downbeatPulse: number) {
@@ -516,16 +538,38 @@ export default class WindowKiaiVfx extends WindowBase {
         for (let i = this.streaks.length - 1; i >= 0; i--) {
             const s = this.streaks[i];
             s.x += s.speed * s.direction;
-            s.alpha *= 0.965;
-            if (s.alpha < 0.02 || s.x < -s.length - 200 || s.x > w + s.length + 200) {
+            s.alpha *= 0.984;
+            if (s.alpha < 0.03 || s.x < -s.length - 260 || s.x > w + s.length + 260) {
                 this.streaks.splice(i, 1);
                 continue;
             }
             const y = activeRailY + s.railOffset * RAIL_MARGIN;
-            const x0 = s.direction > 0 ? s.x - s.length : s.x;
-            const alpha = s.alpha * Math.max(this.intensity, 0.2);
-            this.streaksGraphics.roundRect(x0, y - 2, s.length, 4, 2).fill({ color: s.color, alpha: alpha * 0.45 });
-            this.streaksGraphics.roundRect(x0 + s.length * 0.2, y - 1, s.length * 0.6, 2, 1).fill({ color: 0xffffff, alpha: alpha * 0.85 });
+            const alpha = Math.min(1, s.alpha * Math.max(this.intensity, 0.25));
+            const headX = s.x;
+
+            // Segmented tapered neon comet tail (bright near leading tip, fading smoothly behind)
+            const segments = 4;
+            const segLen = s.length / segments;
+            for (let seg = 0; seg < segments; seg++) {
+                const segRatio = 1 - seg / segments; // 1.0 at head -> 0.25 at tail
+                const segStart = s.direction > 0
+                    ? headX - (seg + 1) * segLen
+                    : headX + seg * segLen;
+                const haloH = 3 + segRatio * 6;
+                const coreH = 1 + segRatio * 1.8;
+                const segFade = Math.pow(segRatio, 1.5);
+
+                this.streaksGraphics
+                    .roundRect(segStart, y - haloH * 0.5, segLen + 1.5, haloH, haloH * 0.5)
+                    .fill({ color: s.color, alpha: alpha * 0.28 * segFade });
+                this.streaksGraphics
+                    .roundRect(segStart, y - coreH * 0.5, segLen + 1, coreH, coreH * 0.5)
+                    .fill({ color: 0xffffff, alpha: alpha * 0.72 * segFade });
+            }
+
+            // Luminous leading photon head
+            this.streaksGraphics.circle(headX, y, 6).fill({ color: s.color, alpha: alpha * 0.34 });
+            this.streaksGraphics.circle(headX, y, 2.4).fill({ color: 0xffffff, alpha: Math.min(1, alpha * 0.95) });
         }
     }
 
@@ -594,6 +638,9 @@ export default class WindowKiaiVfx extends WindowBase {
                 });
             }
         }
+
+        // Launch an immediate opening salvo of high-speed light streaks along parallel rails
+        this.spawnParallelRailStreaks(w, 8, true);
     }
 
     private drawShockwaves() {
