@@ -1,7 +1,28 @@
 import G from '../Global';
+import { formatTime } from '../Functions';
 import type { TimingPointDraft } from '../types';
 import type { SceneEditorCommandTarget } from './SceneEditorCommands';
 import { createAddTimingPointCommand, createRemoveTimingPointCommand, createUpdateTimingPointCommand } from './SceneEditorTimingPointCommandFactory';
+
+function updateTimingPointPosPreview(tpWindow: SceneEditorCommandTarget['tpWindow'], pos1000: number, inferred = false) {
+    const posFormatted = tpWindow.querySelector('#pos-formatted') as HTMLSpanElement | null;
+    if (posFormatted) {
+        posFormatted.textContent = inferred ? 'Start' : formatTime(Math.max(0, pos1000) / 1000);
+    }
+}
+
+function updateSelectedRowHighlight(tpWindow: SceneEditorCommandTarget['tpWindow'], selectedIndex: number) {
+    const rows = tpWindow.querySelectorAll('tbody tr');
+    for (let i = 0; i < rows.length; i++) {
+        const isSelected = i === selectedIndex;
+        rows[i].classList.toggle('selected', isSelected);
+        if (isSelected) {
+            rows[i].setAttribute('aria-selected', 'true');
+        } else {
+            rows[i].removeAttribute('aria-selected');
+        }
+    }
+}
 
 function syncTimingPointDetailForm(scene: SceneEditorCommandTarget, index: number) {
     const point = scene.data.timingPoints[index];
@@ -11,6 +32,7 @@ function syncTimingPointDetailForm(scene: SceneEditorCommandTarget, index: numbe
     scene.tpWindow.selectedTimingPointIndex = index;
     (scene.tpWindow.querySelector('#bpm') as HTMLInputElement).value = String(point.bpm1000);
     (scene.tpWindow.querySelector('#pos') as HTMLInputElement).value = String(point.pos1000);
+    updateTimingPointPosPreview(scene.tpWindow, point.pos1000, Boolean(point.inferred));
     (scene.tpWindow.querySelector('#metronome') as HTMLInputElement).value = String(point.metronome);
     (scene.tpWindow.querySelector('#kiai-time') as HTMLInputElement).checked = Boolean(point.kiai);
     const readOnly = Boolean(point.inferred);
@@ -19,6 +41,7 @@ function syncTimingPointDetailForm(scene: SceneEditorCommandTarget, index: numbe
     (scene.tpWindow.querySelector('#metronome') as HTMLInputElement).disabled = readOnly;
     (scene.tpWindow.querySelector('#kiai-time') as HTMLInputElement).disabled = readOnly;
     (scene.tpWindow.querySelector('#timing-point-apply') as HTMLButtonElement).disabled = readOnly;
+    updateSelectedRowHighlight(scene.tpWindow, index);
 }
 
 function readTimingPointDraft(scene: SceneEditorCommandTarget): TimingPointDraft | null {
@@ -69,9 +92,17 @@ function ensureTimingPointCommandBindings(scene: SceneEditorCommandTarget) {
             return;
         }
         if (button.id === 'timing-point-add') {
+            const addedPos1000 = Math.round(scene.data.currentTime * 1000);
             const command = createAddTimingPointCommand(scene);
             scene.commandHistory.execute(command);
-            syncTimingPointDetailForm(scene, scene.data.timingPoints.length - 1);
+            let addedIndex = scene.data.timingPoints.length - 1;
+            for (let i = scene.data.timingPoints.length - 1; i >= 0; i--) {
+                if (!scene.data.timingPoints[i].inferred && scene.data.timingPoints[i].pos1000 === addedPos1000) {
+                    addedIndex = i;
+                    break;
+                }
+            }
+            syncTimingPointDetailForm(scene, addedIndex);
             return;
         }
         if (button.id === 'timing-point-remove') {
@@ -94,7 +125,9 @@ function ensureTimingPointCommandBindings(scene: SceneEditorCommandTarget) {
             return;
         }
         if (button.id === 'use-current-time') {
-            (scene.tpWindow.querySelector('#pos') as HTMLInputElement).value = String(Math.round(scene.data.currentTime * 1000));
+            const pos1000 = Math.round(scene.data.currentTime * 1000);
+            (scene.tpWindow.querySelector('#pos') as HTMLInputElement).value = String(pos1000);
+            updateTimingPointPosPreview(scene.tpWindow, pos1000);
         }
     });
     scene.tpWindow.addEventListener('click', (event) => {
@@ -111,6 +144,15 @@ function ensureTimingPointCommandBindings(scene: SceneEditorCommandTarget) {
         const index = rows.indexOf(row as HTMLTableRowElement);
         if (index >= 0) {
             syncTimingPointDetailForm(scene, index);
+        }
+    });
+    scene.tpWindow.addEventListener('input', (event) => {
+        const target = event.target as HTMLElement | null;
+        if (target instanceof HTMLInputElement && target.id === 'pos') {
+            const val = Number(target.value);
+            if (Number.isFinite(val)) {
+                updateTimingPointPosPreview(scene.tpWindow, val);
+            }
         }
     });
     scene.tpWindow.addEventListener('change', (event) => {

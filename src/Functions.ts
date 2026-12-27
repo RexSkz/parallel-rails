@@ -97,7 +97,7 @@ export function appendTimingPointEditingWindow(timFunc: (timingPoints: TimingPoi
             <fieldset>
                 <legend>BPM and position</legend>
                 <p><span>BPM(×1000): </span><input type="number" min="1" id="bpm"></p>
-                <p><span>POS(×1000): </span><input type="number" min="0" id="pos"></p>
+                <p><span>POS(×1000): </span><input type="number" min="0" id="pos"> <span id="pos-formatted" class="timing-pos-preview">00:00:000</span></p>
                 <p><button id="use-current-time">Use current time</button></p>
             </fieldset>
             <fieldset>

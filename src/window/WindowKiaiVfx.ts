@@ -7,7 +7,6 @@ import G from '../Global';
 import { CYBER_THEME } from '../Theme';
 import type { SoundHandle, TimingPoint } from '../types';
 import WindowBase from './WindowBase';
-import { findTimingPointIndex } from './WindowHitObjectLayout';
 
 const { JUDGEMENT_LINE_LEFT, RAIL_MARGIN, TIMING_WINDOW_HEIGHT } = G.constant;
 
@@ -94,7 +93,7 @@ export default class WindowKiaiVfx extends WindowBase {
 
     private intensity: number;
     private edgeGlowIntensity: number;
-    private wasKiai: boolean;
+    private lastKiaiTpKey: string | null;
     private lastTime1000: number;
     private lastBeatNumber: number;
     private hitEnergy: number;
@@ -152,7 +151,7 @@ export default class WindowKiaiVfx extends WindowBase {
 
         this.intensity = 0;
         this.edgeGlowIntensity = 0;
-        this.wasKiai = false;
+        this.lastKiaiTpKey = null;
         this.lastTime1000 = -Infinity;
         this.lastBeatNumber = Number.MIN_SAFE_INTEGER;
         this.hitEnergy = 0;
@@ -211,21 +210,35 @@ export default class WindowKiaiVfx extends WindowBase {
         });
     }
 
+    private findActiveTimingPointIndex(timingPoints: TimingPoint[], time1000: number): number {
+        if (!timingPoints.length) {
+            return -1;
+        }
+        let timingIndex = 0;
+        while (timingIndex < timingPoints.length - 1 && time1000 >= timingPoints[timingIndex + 1].pos1000) {
+            ++timingIndex;
+        }
+        return timingIndex;
+    }
+
     update(time1000: number, timingPoints: TimingPoint[], activeRailY: number, audio?: SoundHandle | null) {
         const w = window.innerWidth;
         const h = window.innerHeight;
 
-        const tp = timingPoints.length
-            ? (timingPoints[findTimingPointIndex(timingPoints, time1000)] || timingPoints[0])
-            : null;
+        const tpIndex = this.findActiveTimingPointIndex(timingPoints, time1000);
+        const tp = tpIndex >= 0 ? timingPoints[tpIndex] : null;
         const isKiai = Boolean(tp?.kiai);
 
-        // Fire the 4-corner translucent star-mist burst at the exact instant Kiai begins
+        // Fire the 4-corner star-mist burst whenever crossing into ANY Kiai timing point
+        // (including consecutive Kiai timing points — never merge distinct Kiai points).
         const isForwardEntry = this.lastTime1000 === -Infinity || time1000 >= this.lastTime1000 - 40;
-        if (isKiai && !this.wasKiai && isForwardEntry && time1000 >= 0) {
+        const currentKiaiTpKey = isKiai && tp && time1000 >= tp.pos1000
+            ? `${tpIndex}:${tp.pos1000}`
+            : null;
+        if (currentKiaiTpKey !== null && currentKiaiTpKey !== this.lastKiaiTpKey && isForwardEntry && time1000 >= 0) {
             this.triggerKiaiEntryBurst(w, h);
         }
-        this.wasKiai = isKiai;
+        this.lastKiaiTpKey = currentKiaiTpKey;
         this.lastTime1000 = time1000;
 
         const targetIntensity = isKiai ? 1 : 0;
@@ -287,7 +300,7 @@ export default class WindowKiaiVfx extends WindowBase {
     private triggerKiaiEntryBurst(w: number, h: number) {
         const halfDiag = Math.hypot(w * 0.5, h * 0.5);
         // Target travel distance: ~1/4 of the viewport span from each corner toward center
-        const targetTravel = halfDiag * 0.46; // ~0.23 of full screen diagonal (~1/4 screen inward)
+        const targetTravel = halfDiag * 0.48; // ~0.24 of full screen diagonal (~1/4 screen inward)
 
         const corners: Array<{ x: number; y: number; angle: number }> = [
             { x: -12, y: -12, angle: Math.atan2(h, w) },
@@ -298,49 +311,49 @@ export default class WindowKiaiVfx extends WindowBase {
 
         for (const corner of corners) {
             // Layer 1: Ethereal translucent mist puffs drifting inward
-            const puffCount = 9;
+            const puffCount = 13;
             for (let i = 0; i < puffCount; i++) {
-                const spread = (Math.random() - 0.5) * 0.82;
+                const spread = (Math.random() - 0.5) * 0.86;
                 const dir = corner.angle + spread;
                 const drag = 0.942 + Math.random() * 0.018;
-                const desiredDist = targetTravel * (0.45 + Math.random() * 0.65);
+                const desiredDist = targetTravel * (0.42 + Math.random() * 0.68);
                 // Geometric series sum: dist ~= v0 / (1 - drag)
                 const speed = desiredDist * (1 - drag);
-                const maxLife = 82 + Math.floor(Math.random() * 44);
+                const maxLife = 88 + Math.floor(Math.random() * 46);
                 this.cornerMistPuffs.push({
                     x: corner.x + Math.cos(dir) * (Math.random() * 14),
                     y: corner.y + Math.sin(dir) * (Math.random() * 14),
                     vx: Math.cos(dir) * speed,
                     vy: Math.sin(dir) * speed,
                     drag,
-                    radius: 26 + Math.random() * 44,
-                    growRate: 0.45 + Math.random() * 0.55,
-                    baseAlpha: 0.022 + Math.random() * 0.026,
+                    radius: 32 + Math.random() * 52,
+                    growRate: 0.5 + Math.random() * 0.6,
+                    baseAlpha: 0.036 + Math.random() * 0.038,
                     life: maxLife,
                     maxLife
                 });
             }
 
             // Layer 2: Cloud of tiny high-transparency white stars forming the mist spray
-            const starCount = 42;
+            const starCount = 58;
             for (let i = 0; i < starCount; i++) {
-                const spread = (Math.random() - 0.5) * 0.96;
+                const spread = (Math.random() - 0.5) * 1.0;
                 const dir = corner.angle + spread;
                 const drag = 0.935 + Math.random() * 0.026;
-                const desiredDist = targetTravel * (0.28 + Math.pow(Math.random(), 0.72) * 0.88);
+                const desiredDist = targetTravel * (0.26 + Math.pow(Math.random(), 0.72) * 0.92);
                 const speed = desiredDist * (1 - drag);
-                const maxLife = 72 + Math.floor(Math.random() * 58);
+                const maxLife = 78 + Math.floor(Math.random() * 60);
                 this.cornerStars.push({
                     x: corner.x + Math.cos(dir) * (Math.random() * 18),
                     y: corner.y + Math.sin(dir) * (Math.random() * 18),
                     vx: Math.cos(dir) * speed,
                     vy: Math.sin(dir) * speed,
                     drag,
-                    size: 2.2 + Math.random() * 4.4,
+                    size: 2.6 + Math.random() * 5.2,
                     points: i % 3 === 0 ? 5 : 4,
                     rotation: Math.random() * Math.PI * 2,
                     rotSpeed: (Math.random() - 0.5) * 0.075,
-                    baseAlpha: 0.11 + Math.random() * 0.21,
+                    baseAlpha: 0.18 + Math.random() * 0.28,
                     twinklePhase: Math.random() * Math.PI * 2,
                     twinkleSpeed: 0.14 + Math.random() * 0.18,
                     life: maxLife,

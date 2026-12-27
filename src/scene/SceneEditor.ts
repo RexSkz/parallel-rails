@@ -8,7 +8,7 @@ import G from '../Global';
 import { CYBER_THEME } from '../Theme';
 import { loadBeatmap } from '../BeatmapApi';
 import EditorCloudBar from '../EditorCloudBar';
-import { appendTimingPointEditingWindow } from '../Functions';
+import { appendTimingPointEditingWindow, formatTime } from '../Functions';
 import { sanitizeBeatmapData } from '../gameplay/BeatmapSanitizer';
 import WindowHelp from '../window/WindowHelp';
 import WindowHitObject from '../window/WindowHitObject';
@@ -22,14 +22,15 @@ import type { BeatmapData, MusicMeta, SceneDebugSnapshot, SoundHandle, TickCurso
 import SceneEditorCommandHistory from './SceneEditorCommandHistory';
 import { runSceneEditorCommands } from './SceneEditorCommands';
 
-function formatTimingPointRows(timingPoints: TimingPoint[]) {
-    console.log(timingPoints);
-    return timingPoints.map((item) => {
+function formatTimingPointRows(timingPoints: TimingPoint[], selectedIndex = 0) {
+    return timingPoints.map((item, index) => {
         const kiai = item.kiai ? 'Yes' : '';
+        const selectedAttr = index === selectedIndex ? ' class="selected" aria-selected="true"' : '';
+        const posDisplay = item.inferred ? 'Start' : formatTime(Math.max(0, item.pos1000) / 1000);
         return [
-            '<tr>',
+            `<tr${selectedAttr}>`,
             `<td><button id="timing-point-remove" ${item.inferred ? 'disabled' : ''}>${item.inferred ? 'Inferred' : 'Remove'}</button></td>`,
-            `<td>${item.inferred ? 'Start' : item.pos1000 / 1000}</td>`,
+            `<td>${posDisplay}</td>`,
             `<td>${item.bpm1000 / 1000}</td>`,
             `<td>${item.metronome}/4</td>`,
             `<td>${kiai}</td>`,
@@ -311,6 +312,12 @@ export default class SceneEditor extends SceneBase {
         }
         (this.tpWindow.querySelector('#bpm') as HTMLInputElement).value = String(selectedTimingPoint.bpm1000);
         (this.tpWindow.querySelector('#pos') as HTMLInputElement).value = String(selectedTimingPoint.pos1000);
+        const posFormatted = this.tpWindow.querySelector('#pos-formatted') as HTMLSpanElement | null;
+        if (posFormatted) {
+            posFormatted.textContent = selectedTimingPoint.inferred
+                ? 'Start'
+                : formatTime(Math.max(0, selectedTimingPoint.pos1000) / 1000);
+        }
         (this.tpWindow.querySelector('#metronome') as HTMLInputElement).value = String(selectedTimingPoint.metronome);
         (this.tpWindow.querySelector('#kiai-time') as HTMLInputElement).checked = Boolean(selectedTimingPoint.kiai);
         const readOnly = Boolean(selectedTimingPoint.inferred);
@@ -319,7 +326,10 @@ export default class SceneEditor extends SceneBase {
         (this.tpWindow.querySelector('#metronome') as HTMLInputElement).disabled = readOnly;
         (this.tpWindow.querySelector('#kiai-time') as HTMLInputElement).disabled = readOnly;
         (this.tpWindow.querySelector('#timing-point-apply') as HTMLButtonElement).disabled = readOnly;
-        (this.tpWindow.querySelector('tbody') as HTMLTableSectionElement).innerHTML = formatTimingPointRows(this.data.timingPoints);
+        (this.tpWindow.querySelector('tbody') as HTMLTableSectionElement).innerHTML = formatTimingPointRows(
+            this.data.timingPoints,
+            this.tpWindow.selectedTimingPointIndex
+        );
     }
 
     updateInputs() {

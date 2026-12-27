@@ -283,7 +283,8 @@ export default class WindowHitObject extends WindowBase {
             const relIndex = guide.railIndex - renderedRailIndex;
             const distance = Math.abs(relIndex);
             const alpha = Math.max(0.14, 1 - Math.pow(distance / 6.8, 1.15));
-            const highlight = Math.max(0, 1 - Math.pow(distance / 1.25, 2));
+            // Strictly highlight only rail 0 (radius < 1 so ±1 rails never get bolded or glowing)
+            const highlight = Math.max(0, 1 - Math.pow(distance / 0.85, 2));
             const y = this.getRailY(relIndex, h);
 
             guide.sprite.clear();
@@ -294,7 +295,7 @@ export default class WindowHitObject extends WindowBase {
             if (highlight > 0.02) {
                 const kiaiBoost = kiaiIntensity * (0.25 + beatPulse * 0.45);
                 const haloColor = downbeatPulse > 0.3 && kiaiIntensity > 0.2 ? CYBER_THEME.kiaiGold : 0xffffff;
-                // Wide ambient glow behind pure white active rail
+                // Wide ambient glow behind pure white active rail (rail 0 only)
                 guide.sprite.moveTo(0, 0).lineTo(w, 0);
                 guide.sprite.stroke({ width: 14 + kiaiBoost * 10, color: haloColor, alpha: (0.06 + kiaiBoost * 0.08) * highlight });
                 guide.sprite.moveTo(0, 0).lineTo(w, 0);
@@ -302,11 +303,10 @@ export default class WindowHitObject extends WindowBase {
                 guide.sprite.moveTo(0, 0).lineTo(w, 0);
                 guide.sprite.stroke({ width: 2, color: 0xffffff, alpha: Math.min(1, 0.88 + 0.12 * highlight) });
             } else {
-                // All parallel rails are pure white, softly fading out with distance from center
-                const lineWidth = distance < 2.6 ? 1.4 : (distance < 3.8 ? 1.2 : 1);
-                const strokeAlpha = distance < 2.6 ? 0.58 : (distance < 3.8 ? 0.44 : 0.3);
+                // All non-zero parallel rails share the same crisp 1px weight and smoothly fade with distance
+                const strokeAlpha = 0.52;
                 guide.sprite.moveTo(0, 0).lineTo(w, 0);
-                guide.sprite.stroke({ width: lineWidth, color: 0xffffff, alpha: strokeAlpha });
+                guide.sprite.stroke({ width: 1, color: 0xffffff, alpha: strokeAlpha });
                 // Subtle white station tick marks along inactive rails
                 for (let tx = JUDGEMENT_LINE_LEFT + 120; tx < w - 40; tx += 120) {
                     guide.sprite.moveTo(tx, -3).lineTo(tx, 3);

@@ -242,9 +242,33 @@ body {
 }
 .timing-editor-wrapper tbody tr {
     cursor: pointer;
+    transition: background-color 0.14s ease;
 }
 .timing-editor-wrapper tbody tr:hover {
     background: rgba(56, 189, 248, 0.12);
+}
+.timing-editor-wrapper tbody tr.selected {
+    background: rgba(56, 189, 248, 0.24);
+    box-shadow: inset 3px 0 0 #38e8ff;
+    color: #ffffff;
+}
+.timing-editor-wrapper tbody tr.selected:hover {
+    background: rgba(56, 189, 248, 0.3);
+}
+.timing-editor-wrapper tbody tr.selected td {
+    font-weight: 600;
+}
+.timing-pos-preview {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 0 9px;
+    border-radius: 6px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    background: rgba(56, 189, 248, 0.12);
+    color: #67e8f9;
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 12px;
+    vertical-align: middle;
 }
 .timing-editor-wrapper th,
 .timing-editor-wrapper td {
