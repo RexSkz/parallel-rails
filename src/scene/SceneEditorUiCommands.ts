@@ -57,6 +57,7 @@ function ensureTimingPointCommandBindings(scene: SceneEditorCommandTarget) {
             if (document.activeElement instanceof HTMLElement) {
                 document.activeElement.blur();
             }
+            G.mobileKeypad?.sync();
             return;
         }
         if (button.id === 'timing-point-apply') {

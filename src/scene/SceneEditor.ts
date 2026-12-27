@@ -191,6 +191,7 @@ export default class SceneEditor extends SceneBase {
         ], 'left', () => {
             this.helpWindow.stage.visible = false;
             this.tpWindow.style.display = 'block';
+            G.mobileKeypad?.sync();
         });
         this.addWindow(this.helpWindow);
         const savedData = localStorage.getItem(this.storageKey);
