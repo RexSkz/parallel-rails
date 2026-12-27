@@ -6,6 +6,7 @@ export function renderLoop(func: () => boolean | void) {
         G.input.update();
         G.audio.update();
         G.animation.update();
+        G.mobileKeypad?.sync();
         if (func() !== false) {
             G.renderer.render({ container: G.rootStage });
             requestAnimationFrame(l);
@@ -70,6 +71,10 @@ export function appendTimingPointEditingWindow(timFunc: (timingPoints: TimingPoi
     w.className = 'timing-editor-wrapper';
     w.timingPoints = [];
     w.innerHTML = `
+        <div class="timing-editor-header">
+            <span class="timing-editor-title">Timing Point Editor</span>
+            <button type="button" id="timing-point-close">Close (\`)</button>
+        </div>
         <fieldset>
             <legend>Timing point list</legend>
             <table width="100%" cellpadding="5" cellspacing="0">

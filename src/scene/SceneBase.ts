@@ -11,7 +11,7 @@ export default class SceneBase {
     resourceToLoad: { audio: string[]; graphics: string[] };
     loadingBar!: ReturnType<typeof G.graphics.createText>;
 
-    constructor(fadeInTime = G.constant.SCENE_SWITCH_TIME, fadeOutTime = G.constant.SCENE_SWITCH_TIME) {
+    constructor(fadeInTime: number = G.constant.SCENE_SWITCH_TIME, fadeOutTime: number = G.constant.SCENE_SWITCH_TIME) {
         if (fadeInTime < 1) fadeInTime = 1;
         if (fadeOutTime < 1) fadeOutTime = 1;
         G.sceneName = this.constructor.name;

@@ -147,6 +147,14 @@ export function handleSceneEditorBeatmapCommands(scene: SceneEditorCommandTarget
     if (tryAdjustCurrentSlider(scene)) {
         return true;
     }
+    if (G.input.isRepeated(G.input.CTRL) && G.input.isPressed(G.input.Z)) {
+        scene.commandHistory.undo();
+        return true;
+    }
+    if (G.input.isRepeated(G.input.CTRL) && G.input.isPressed(G.input.Y)) {
+        scene.commandHistory.redo();
+        return true;
+    }
     if (G.input.isRepeated(G.input.CTRL) && G.input.isPressed(G.input.SPACE)) {
         const command = createInsertHitObjectCommand(
             scene,
@@ -183,14 +191,6 @@ export function handleSceneEditorBeatmapCommands(scene: SceneEditorCommandTarget
     if (G.input.isPressed(G.input.DELETE)) {
         const command = createRemoveHitObjectCommand(scene);
         scene.commandHistory.execute(command);
-        return true;
-    }
-    if (G.input.isRepeated(G.input.CTRL) && G.input.isPressed(G.input.Z)) {
-        scene.commandHistory.undo();
-        return true;
-    }
-    if (G.input.isRepeated(G.input.CTRL) && G.input.isPressed(G.input.Y)) {
-        scene.commandHistory.redo();
         return true;
     }
     return false;

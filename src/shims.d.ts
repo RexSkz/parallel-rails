@@ -1,7 +1,8 @@
 declare global {
+    const actx: AudioContext | undefined;
     const sounds: any;
 
-    type WindowG = typeof import('./Global').default;
+    type WindowG = import('./Global').GlobalState;
     type WindowDebug = import('./types').DebugApi;
 
     interface Window {

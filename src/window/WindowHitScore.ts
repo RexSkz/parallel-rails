@@ -9,8 +9,8 @@ import WindowBase from './WindowBase';
 
 export default class WindowHitScore extends WindowBase {
     sprites: ScoreTextSprite[];
-    numberToText: Record<number, string>;
-    numberToColor: Record<number, string>;
+    numberToText: Record<string, string>;
+    numberToColor: Record<string, string>;
 
     constructor() {
         super();
@@ -39,10 +39,10 @@ export default class WindowHitScore extends WindowBase {
 
     objectHit(hitJudgement: number, textKey?: string) {
         const key = textKey || String(hitJudgement);
-        const hitText = this.numberToText[key] || this.numberToText[hitJudgement];
+        const hitText = this.numberToText[key] || this.numberToText[String(hitJudgement)] || '';
         const sprite = G.graphics.createText(hitText, {
             fontSize: G.constant.SCORE_SPRITE_FONT_SIZE,
-            fill: this.numberToColor[key] || this.numberToColor[hitJudgement]
+            fill: this.numberToColor[key] || this.numberToColor[String(hitJudgement)] || '#ffffff'
         }, (_w: number, h: number, self: any) => ({
             x: G.constant.JUDGEMENT_LINE_LEFT - self.width * 0.5,
             y: h * 0.5 - G.constant.SCORE_SPRITE_HEIGHT * 1.5

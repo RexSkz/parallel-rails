@@ -49,6 +49,16 @@ function ensureTimingPointCommandBindings(scene: SceneEditorCommandTarget) {
         if (!button) {
             return;
         }
+        if (button.id === 'timing-point-close') {
+            scene.hitObjectWindow.stage.visible = true;
+            scene.tpWindow.style.opacity = '0';
+            scene.tpWindow.style.visibility = 'hidden';
+            G.nativeInputFocused = false;
+            if (document.activeElement instanceof HTMLElement) {
+                document.activeElement.blur();
+            }
+            return;
+        }
         if (button.id === 'timing-point-apply') {
             const draft = readTimingPointDraft(scene);
             if (!draft) {

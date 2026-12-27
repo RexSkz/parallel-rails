@@ -6,6 +6,7 @@
 import { autoDetectRenderer } from 'pixi.js';
 import G from './Global';
 import SceneTitle from './scene/SceneTitle';
+import MobileKeypad from './MobileKeypad';
 
 import Debug from './Debug';
 
@@ -21,6 +22,9 @@ class ParallelRails {
 
     async init(target: HTMLElement) {
         await this.setupRender(target);
+        if (!G.mobileKeypad) {
+            G.mobileKeypad = new MobileKeypad();
+        }
         this.setupDebugShortcuts();
         window.Debug?.log('boot', 'Renderer initialized');
         try {

@@ -6,13 +6,16 @@ export default class Graphics {
         return `${prefix}_${suffix}_${Math.trunc(Math.random() * 1e5)}`;
     }
 
-    createImage(src: string, pos: PositionSpec<Sprite>, global = false): Sprite | false {
+    createImage(src: string, pos: PositionSpec<Sprite>, global = false): Sprite {
         const t = G.resource.graphics(src);
         if (!t) {
             console.error(`Resource ${src} not loaded!`);
-            return false;
+            const fallback = new Sprite();
+            fallback.label = this.makeLabel('IMG_MISSING', src.split('/').pop() || 'unknown');
+            this.setPosition(fallback, pos, global);
+            return fallback;
         }
-        const sprite = new Sprite(G.resource.graphics(src));
+        const sprite = new Sprite(t);
         sprite.label = this.makeLabel('IMG', src.split('/').pop() || 'unknown');
         this.setPosition(sprite, pos, global);
         return sprite;

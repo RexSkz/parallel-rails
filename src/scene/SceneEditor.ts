@@ -187,7 +187,10 @@ export default class SceneEditor extends SceneBase {
             'Ctrl+Shift+D: Toggle debug HUD.',
             'Ctrl+Shift+J: Open runtime debug snapshot.',
             '    ESC: Return to music select scene or cancel slider edition.'
-        ]);
+        ], 'left', () => {
+            this.helpWindow.stage.visible = false;
+            this.tpWindow.style.display = 'block';
+        });
         this.addWindow(this.helpWindow);
         const savedData = localStorage.getItem(this.storageKey);
         if (savedData) {

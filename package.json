@@ -1,11 +1,14 @@
 {
   "name": "parallel-rails",
   "version": "0.1.0",
+  "type": "module",
   "description": "A music game made with Pixi.js, about infinite parallel rails.",
   "scripts": {
     "build": "vite build",
     "serve": "vite --host 127.0.0.1 --port 3000",
-    "lint": "oxlint \"src/**/*.ts\" vite.config.ts"
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "lint": "oxlint src vite.config.ts",
+    "typecheck": "tsc --noEmit"
   },
   "repository": {
     "type": "git",
@@ -13,14 +16,20 @@
   },
   "author": "Rex Zeng",
   "license": "SATA",
+  "packageManager": "pnpm@10.30.3",
   "dependencies": {
     "luxon": "^3.7.2",
-    "pixi.js": "^8.13.2"
+    "pixi.js": "^8.24.0"
   },
   "devDependencies": {
-    "@types/luxon": "^3.7.1",
-    "oxlint": "^1.58.0",
-    "typescript": "^5.8.3",
-    "vite": "^7.1.7"
+    "@types/luxon": "^3.7.6",
+    "oxlint": "^1.99.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6"
+  },
+  "pnpm": {
+    "overrides": {
+      "esbuild": ">=0.28.1"
+    }
   }
 }

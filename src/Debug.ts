@@ -121,6 +121,10 @@ export default class Debug implements DebugApi {
         return this.hudVisible;
     }
 
+    toggleMobileKeypad(force?: boolean): boolean {
+        return G.mobileKeypad ? G.mobileKeypad.setEnabled(force) : false;
+    }
+
     openSnapshotWindow(): string {
         return this.openJsonWindow(`Parallel Rails Debug Snapshot - ${G.sceneName || 'UnknownScene'}`, this.snapshot());
     }

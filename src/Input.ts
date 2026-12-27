@@ -20,6 +20,8 @@ export default class Input {
     keyState!: KeyState[];
     pressedKeys!: Set<number>;
     releasedKeys!: Set<number>;
+    physicalKeys!: Set<number>;
+    virtualKeyCounts!: Map<number, number>;
 
     constructor() {
         this.setKeyAlias();
@@ -89,6 +91,8 @@ export default class Input {
         this.keyState = [];
         this.pressedKeys = new Set();
         this.releasedKeys = new Set();
+        this.physicalKeys = new Set();
+        this.virtualKeyCounts = new Map();
         for (let keyCode = 1; keyCode < 256; keyCode++) {
             this.keyState[keyCode] = {
                 isPressed: false,
@@ -102,13 +106,17 @@ export default class Input {
         window.addEventListener('keydown', e => {
             if (!G.nativeInputFocused) {
                 e.preventDefault();
+                this.physicalKeys.add(e.keyCode);
                 this.pressedKeys.add(e.keyCode);
             }
         });
         window.addEventListener('keyup', e => {
             if (!G.nativeInputFocused) {
                 e.preventDefault();
-                this.releasedKeys.add(e.keyCode);
+                this.physicalKeys.delete(e.keyCode);
+                if (!this.virtualKeyCounts.get(e.keyCode)) {
+                    this.releasedKeys.add(e.keyCode);
+                }
             }
         });
         window.addEventListener('blur', () => {
@@ -116,12 +124,55 @@ export default class Input {
         });
     }
 
+    pressVirtualKey(keyCode: number) {
+        if (G.nativeInputFocused || !this.keyState[keyCode]) {
+            return;
+        }
+        const prev = this.virtualKeyCounts.get(keyCode) || 0;
+        this.virtualKeyCounts.set(keyCode, prev + 1);
+        if (prev === 0 && !this.physicalKeys.has(keyCode)) {
+            this.pressedKeys.add(keyCode);
+        }
+    }
+
+    releaseVirtualKey(keyCode: number) {
+        if (!this.keyState[keyCode]) {
+            return;
+        }
+        const prev = this.virtualKeyCounts.get(keyCode) || 0;
+        if (prev <= 0) {
+            return;
+        }
+        if (prev === 1) {
+            this.virtualKeyCounts.delete(keyCode);
+            if (!this.physicalKeys.has(keyCode)) {
+                this.releasedKeys.add(keyCode);
+            }
+        } else {
+            this.virtualKeyCounts.set(keyCode, prev - 1);
+        }
+    }
+
+    clearVirtualKeys() {
+        for (const keyCode of this.virtualKeyCounts.keys()) {
+            if (!this.physicalKeys.has(keyCode)) {
+                this.releasedKeys.add(keyCode);
+            }
+        }
+        this.virtualKeyCounts.clear();
+    }
+
     update() {
         for (let keyCode = 1; keyCode < this.keyState.length; keyCode++) {
             this.keyState[keyCode].isPressed = false;
             this.keyState[keyCode].isReleased = false;
         }
+        const deferredReleases: number[] = [];
         for (const keyCode of this.releasedKeys) {
+            if (this.pressedKeys.has(keyCode)) {
+                deferredReleases.push(keyCode);
+                continue;
+            }
             const key = this.keyState[keyCode];
             if (key) {
                 key.isReleased = true;
@@ -140,11 +191,16 @@ export default class Input {
             }
         }
         this.pressedKeys.clear();
+        for (const keyCode of deferredReleases) {
+            this.releasedKeys.add(keyCode);
+        }
     }
 
     clearAll() {
         this.pressedKeys.clear();
         this.releasedKeys.clear();
+        this.physicalKeys.clear();
+        this.virtualKeyCounts.clear();
         for (let keyCode = 1; keyCode < this.keyState.length; keyCode++) {
             this.keyState[keyCode].isPressed = false;
             this.keyState[keyCode].isReleased = false;

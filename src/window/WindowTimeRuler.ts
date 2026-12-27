@@ -121,7 +121,8 @@ export default class WindowTimeRuler extends WindowBase {
 
     getLineByObj(item: TimelineTick) {
         let height = 0;
-        const color = TIME_RULER_COLORS[G.tick.divisor][Math.abs(item.mod.divisor)];
+        const palette = TIME_RULER_COLORS[G.tick.divisor as keyof typeof TIME_RULER_COLORS] || TIME_RULER_COLORS[4];
+        const color = palette[Math.abs(item.mod.divisor)] ?? 0xFFFFFF;
         if (item.mod.divisor === 0) {
             height = item.mod.tick === 0 ? 20 : 10;
         } else {

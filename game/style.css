@@ -36,6 +36,26 @@ body {
 .timing-editor-wrapper.show {
     opacity: 1;
 }
+.timing-editor-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+}
+.timing-editor-title {
+    font-weight: 600;
+    letter-spacing: 0.03em;
+}
+#timing-point-close {
+    min-width: 0;
+    height: 28px;
+    padding: 0 10px;
+    font-size: 13px;
+    border-color: rgba(255, 255, 255, 0.7);
+}
 input[type=text],
 input[type=number],
 button {
@@ -202,4 +222,232 @@ th {
 }
 td {
     background: rgba(255, 255, 255, 0.05);
+}
+
+/* Draggable mobile QWERTY floating keypad */
+.mobile-keypad {
+    position: fixed;
+    z-index: 9000;
+    right: 12px;
+    bottom: 12px;
+    background: rgba(10, 14, 22, 0.76);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 10px;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.48);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    padding: 5px 6px 6px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    max-width: calc(100vw - 20px);
+    box-sizing: border-box;
+}
+.mobile-keypad[hidden] {
+    display: none !important;
+}
+.mobile-keypad.is-dragging {
+    opacity: 0.92;
+    border-color: rgba(139, 224, 255, 0.75);
+}
+.mobile-keypad.is-collapsed {
+    padding: 3px 6px;
+}
+.mobile-keypad.is-collapsed .mobile-keypad-body {
+    display: none;
+}
+.mobile-keypad-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+    padding: 0 2px;
+    margin-bottom: 5px;
+    cursor: grab;
+    touch-action: none;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+}
+.mobile-keypad.is-collapsed .mobile-keypad-header {
+    margin-bottom: 0;
+}
+.mobile-keypad.is-dragging .mobile-keypad-header {
+    cursor: grabbing;
+}
+.mobile-keypad-grip {
+    font-size: 12px;
+    line-height: 1;
+    opacity: 0.65;
+    letter-spacing: -1px;
+}
+.mobile-keypad-title {
+    flex: 1;
+    line-height: 1;
+    white-space: nowrap;
+    text-transform: uppercase;
+    font-weight: 600;
+}
+.mobile-keypad button.mobile-keypad-toggle {
+    min-width: 22px;
+    width: 22px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-size: 13px;
+    line-height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.mobile-keypad button.mobile-keypad-toggle:active {
+    background: rgba(255, 255, 255, 0.25);
+    color: #fff;
+}
+.mobile-keypad-body {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    touch-action: none;
+}
+.mobile-keypad-grid {
+    --cell-w: 22px;
+    --cell-h: 34px;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), var(--cell-w));
+    grid-template-rows: repeat(var(--rows), var(--cell-h));
+    gap: 4px;
+    touch-action: none;
+}
+.mobile-keypad[data-variant="gaming"] .mobile-keypad-grid {
+    --cell-w: clamp(22px, 3.2vw, 28px);
+    --cell-h: clamp(38px, 6vh, 46px);
+    gap: 5px;
+}
+.mobile-keypad[data-variant="gaming"] .mobile-keypad-grid {
+    grid-template-rows: 26px var(--cell-h) calc(var(--cell-h) - 4px);
+}
+.mobile-keypad[data-variant="editor"] .mobile-keypad-grid {
+    --cell-w: clamp(14px, 2.05vw, 20px);
+    --cell-h: clamp(26px, 4.4vh, 32px);
+    gap: 3px;
+}
+.mobile-keypad[data-variant="compact"] .mobile-keypad-grid {
+    --cell-w: clamp(18px, 2.6vw, 24px);
+    --cell-h: clamp(32px, 5vh, 38px);
+    gap: 4px;
+}
+.mobile-keypad-grid-nav {
+    padding-left: 7px;
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+}
+.mobile-keypad button.mobile-keypad-key {
+    min-width: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0 3px;
+    margin: 0;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.1);
+    color: #f4f7fb;
+    font-family: Consolas, Roboto, Helvetica, sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.05;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    touch-action: none;
+    position: relative;
+    transition: transform 0.05s ease, background-color 0.06s ease, border-color 0.06s ease, box-shadow 0.06s ease;
+}
+.mobile-keypad[data-variant="gaming"] button.mobile-keypad-key {
+    font-size: 14px;
+}
+.mobile-keypad[data-variant="editor"] button.mobile-keypad-key {
+    font-size: 11px;
+    border-radius: 5px;
+}
+.mobile-keypad button.mobile-keypad-key:focus {
+    border-color: rgba(255, 255, 255, 0.4) !important;
+}
+.mobile-keypad-key-label {
+    line-height: 1;
+    pointer-events: none;
+}
+.mobile-keypad-key-sub {
+    font-size: 9px;
+    font-weight: 400;
+    line-height: 1;
+    opacity: 0.72;
+    pointer-events: none;
+}
+.mobile-keypad button.mobile-keypad-key.tone-orange {
+    border-color: rgba(255, 167, 38, 0.75);
+    background: rgba(255, 152, 0, 0.2);
+}
+.mobile-keypad button.mobile-keypad-key.tone-green {
+    border-color: rgba(74, 222, 128, 0.75);
+    background: rgba(34, 197, 94, 0.2);
+}
+.mobile-keypad button.mobile-keypad-key.tone-bonus {
+    border-color: rgba(250, 204, 21, 0.72);
+    background: rgba(234, 179, 8, 0.18);
+}
+.mobile-keypad button.mobile-keypad-key.tone-accent {
+    border-color: rgba(56, 189, 248, 0.68);
+    background: rgba(14, 165, 233, 0.18);
+}
+.mobile-keypad button.mobile-keypad-key.tone-danger {
+    border-color: rgba(248, 113, 113, 0.65);
+    background: rgba(239, 68, 68, 0.16);
+}
+.mobile-keypad button.mobile-keypad-key.tone-modifier {
+    border-color: rgba(167, 139, 250, 0.62);
+    background: rgba(139, 92, 246, 0.16);
+}
+.mobile-keypad button.mobile-keypad-key.is-pressed,
+.mobile-keypad button.mobile-keypad-key:active {
+    transform: scale(0.95);
+    background: rgba(255, 255, 255, 0.88);
+    color: #0b1220;
+    border-color: #fff;
+}
+.mobile-keypad button.mobile-keypad-key.tone-orange.is-pressed {
+    background: #ffa726;
+    border-color: #ffe0b2;
+    color: #160c00;
+}
+.mobile-keypad button.mobile-keypad-key.tone-green.is-pressed {
+    background: #4ade80;
+    border-color: #dcfce7;
+    color: #031b0b;
+}
+.mobile-keypad button.mobile-keypad-key.tone-bonus.is-pressed {
+    background: #facc15;
+    border-color: #fef9c3;
+    color: #1a1200;
+}
+.mobile-keypad button.mobile-keypad-key.is-latched {
+    background: rgba(56, 189, 248, 0.36);
+    border-color: #7dd3fc;
+    color: #fff;
+    box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.55) inset, 0 0 10px rgba(56, 189, 248, 0.35);
+}
+.mobile-keypad button.mobile-keypad-key.is-latched::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #7dd3fc;
 }

@@ -12,10 +12,10 @@ import Resource from './Resource';
 import Tick from './Tick';
 import DataConstants from './data/DataConstants';
 import { Container } from 'pixi.js';
+import type { RepaintRenderer } from './types';
 
-// prevent repeat assignment for window._G
-if (!window._G) {
-    window._G = {
+function createGlobalState() {
+    return {
         // data structure objects
         constant: DataConstants,
         // animation controller
@@ -34,7 +34,7 @@ if (!window._G) {
         tick: new Tick(),
         // for window resizing
         windowResized: false,
-        repaintList: {},
+        repaintList: {} as Record<string, RepaintRenderer<any>>,
         // locks
         lock: {
             pixiLoader: false,
@@ -42,13 +42,13 @@ if (!window._G) {
             sceneSwitch: false
         },
         // current scene
-        scene: null,
+        scene: null as any,
         // global renderer
-        renderer: null,
+        renderer: null as any,
         // music list
-        musics: null,
+        musics: null as any,
         // current pr data
-        currentPr: null,
+        currentPr: null as any,
         // last selected music
         lastSelectMusic: -1,
         // game mode
@@ -56,8 +56,19 @@ if (!window._G) {
         // current scene name
         sceneName: '',
         // whether a native input element is focused
-        nativeInputFocused: false
+        nativeInputFocused: false,
+        // mobile floating keypad controller
+        mobileKeypad: null as import('./MobileKeypad').default | null
     };
 }
 
-export default window._G;
+export type GlobalState = ReturnType<typeof createGlobalState>;
+
+// prevent repeat assignment for window._G
+if (!window._G) {
+    window._G = createGlobalState();
+}
+
+const G: GlobalState = window._G;
+
+export default G;

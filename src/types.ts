@@ -255,6 +255,7 @@ export type DebugApi = {
     log: (scope: string, message: string, data?: unknown) => DebugEvent;
     getEvents: (limit?: number) => DebugEvent[];
     toggleHud: (force?: boolean) => boolean;
+    toggleMobileKeypad: (force?: boolean) => boolean;
     openSnapshotWindow: () => string;
     openJsonWindow: (title: string, data: unknown) => string;
 };

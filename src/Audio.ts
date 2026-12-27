@@ -16,9 +16,28 @@ export default class Audio {
             play: () => {},
             pause: () => {}
         };
+        this.bindAudioContextUnlock();
+    }
+
+    bindAudioContextUnlock() {
+        const unlock = () => {
+            if (typeof actx !== 'undefined' && actx && actx.state === 'suspended') {
+                void actx.resume().catch(() => {});
+            }
+        };
+        window.addEventListener('pointerdown', unlock, { passive: true });
+        window.addEventListener('touchstart', unlock, { passive: true });
+        window.addEventListener('keydown', unlock, { passive: true });
+    }
+
+    ensureAudioContext() {
+        if (typeof actx !== 'undefined' && actx && actx.state === 'suspended') {
+            void actx.resume().catch(() => {});
+        }
     }
 
     playBGM(src: string, startTime = 0) {
+        this.ensureAudioContext();
         if (!sounds[src]) {
             console.error(`Resource ${src} not loaded!`);
             return false;
@@ -39,6 +58,7 @@ export default class Audio {
     }
 
     playSE(src: string) {
+        this.ensureAudioContext();
         if (!sounds[src]) {
             console.error(`Resource ${src} not loaded!`);
             return false;
