@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 declare global {
     const actx: AudioContext | undefined;
     const sounds: any;

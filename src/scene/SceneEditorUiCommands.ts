@@ -1,4 +1,3 @@
-import { DateTime } from 'luxon';
 import G from '../Global';
 import type { TimingPointDraft } from '../types';
 import type { SceneEditorCommandTarget } from './SceneEditorCommands';
@@ -152,16 +151,8 @@ export function handleSceneEditorUiCommands(scene: SceneEditorCommandTarget): bo
         scene.tpWindow.style.visibility = Number(scene.tpWindow.style.opacity) ? 'visible' : 'hidden';
         return true;
     }
-    if (G.input.isRepeated(G.input.CTRL) && G.input.isRepeated(G.input.S)) {
-        const dt = DateTime.now().toFormat('yyyy-M-d H:m:s');
-        localStorage.setItem(scene.storageKey, JSON.stringify({ time: dt, data: scene.data }));
-        window.Debug?.log('editor', 'Cached beatmap to localStorage', {
-            storageKey: scene.storageKey,
-            timingPoints: scene.data.timingPoints.length,
-            hitObjects: scene.data.hitObjects.length
-        });
-        alert(`Data has been cached in localStorage at ${dt}.`);
-        scene.uncached = false;
+    if (G.input.isRepeated(G.input.CTRL) && G.input.isPressed(G.input.S)) {
+        scene.saveToCloud();
         return true;
     }
     if (G.input.isPressed(G.input.F12)) {

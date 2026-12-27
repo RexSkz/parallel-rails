@@ -6,6 +6,8 @@
 import { Graphics } from 'pixi.js';
 import G from '../Global';
 import { CYBER_THEME } from '../Theme';
+import { loadBeatmap } from '../BeatmapApi';
+import EditorCloudBar from '../EditorCloudBar';
 import { appendTimingPointEditingWindow } from '../Functions';
 import { sanitizeBeatmapData } from '../gameplay/BeatmapSanitizer';
 import WindowHelp from '../window/WindowHelp';
@@ -48,6 +50,9 @@ export default class SceneEditor extends SceneBase {
     data: BeatmapData;
     storageKey: string;
     uncached: boolean;
+    cloudVersion: number | null;
+    cloudSource: 'cloud' | 'static';
+    cloudBar: EditorCloudBar | null;
     atEdge: boolean;
     currentMode: string;
     timeRulerWindow!: WindowTimeRuler;
@@ -90,6 +95,9 @@ export default class SceneEditor extends SceneBase {
         };
         this.storageKey = `${this.music.creator}-${this.music.artist}-${this.music.name}-${this.music.version}`;
         this.uncached = false;
+        this.cloudVersion = null;
+        this.cloudSource = 'static';
+        this.cloudBar = null;
         this.atEdge = false;
         this.currentMode = 'hitObject';
         this.commandHistory = new SceneEditorCommandHistory();
@@ -148,24 +156,24 @@ export default class SceneEditor extends SceneBase {
             fontSize: 12,
             fill: CYBER_THEME.textCyan
         }, { x: 18, y: 14 }));
-        const res = await fetch(this.prUrl);
-        if (res.ok) {
-            const rawData = await res.json();
+        const loaded = await loadBeatmap(this.music);
+        if (loaded) {
             const sanitized = sanitizeBeatmapData({
                 ...this.data,
-                timingPoints: rawData.timingPoints,
-                hitObjects: rawData.hitObjects,
+                timingPoints: loaded.timingPoints,
+                hitObjects: loaded.hitObjects,
                 duration: this.audio.buffer.duration
             });
             this.data = sanitized;
+            this.cloudVersion = loaded.version;
+            this.cloudSource = loaded.source;
         } else {
-            console.error(`Get PR file '${this.data.artist} - ${this.data.name}' failed, code ${res.status}`);
             window.Debug?.log('editor', 'Failed to load beatmap file', {
                 artist: this.data.artist,
-                name: this.data.name,
-                status: res.status
+                name: this.data.name
             });
         }
+        this.cloudBar = new EditorCloudBar(this);
         const updateTimingPoint = (t: TimingPoint[]) => { this.data.timingPoints = t; };
         const updateDivisor = (t: number) => {
             if (G.tick.divisor !== t) {
@@ -262,16 +270,23 @@ export default class SceneEditor extends SceneBase {
         this.updateTimingWindow(kiaiState.isKiai);
         this.hitObjectWindow.update(this.data.currentTime, kiaiState);
         this.keyStateWindow.update();
+        this.cloudBar?.syncStatus();
     }
 
     onTerminate() {
         this.unsubscribeBrightness?.();
         this.unsubscribeBrightness = null;
+        this.cloudBar?.destroy();
+        this.cloudBar = null;
         if (this.audio) {
             this.audio.fadeOut(0.5);
         }
         this.tpWindow?.destroy();
         setTimeout(() => this.audio?.pause(), 500);
+    }
+
+    saveToCloud() {
+        void this.cloudBar?.triggerSave();
     }
 
     updateFromCachedData() {

@@ -14,6 +14,7 @@ import SceneBase from './SceneBase';
 import SceneMusicSelect from './SceneMusicSelect';
 import SceneScore from './SceneScore';
 import type { BeatmapData, GameplayScoreState, HitInputState, MusicMeta, SceneDebugSnapshot, SoundHandle, TickCursor } from '../types';
+import { loadBeatmap } from '../BeatmapApi';
 import { getHitObjectEndTime1000, sanitizeBeatmapData } from '../gameplay/BeatmapSanitizer';
 import { judgeHit, judgeSliderTail } from '../gameplay/GameHitJudge';
 import { applyScore, createScoreState } from '../gameplay/GameScoreTracker';
@@ -111,29 +112,26 @@ export default class SceneGaming extends SceneBase {
         this.kiaiVfx = new WindowKiaiVfx();
         this.addWindow(this.kiaiVfx);
 
-        // Load PR beatmap
+        // Load beatmap (cloud first, static .pr fallback)
         this.data.duration = this.audio.buffer.duration;
-        const res = await fetch(this.prUrl);
-        if (res.ok) {
-            const rawData = await res.json();
+        const loaded = await loadBeatmap(this.music);
+        if (loaded) {
             const sanitized = sanitizeBeatmapData({
                 ...this.data,
-                timingPoints: rawData.timingPoints,
-                hitObjects: rawData.hitObjects,
+                timingPoints: loaded.timingPoints,
+                hitObjects: loaded.hitObjects,
                 duration: this.audio.buffer.duration
             });
             this.data.timingPoints = sanitized.timingPoints;
             this.data.hitObjects = sanitized.hitObjects;
             if (this.data.timingPoints.length > 0) {
                 G.tick.tp = this.data.timingPoints;
-                this.timingCursor = G.tick.createCursorByTime(0, 0);
+                this.timingCursor = G.tick.createCursorByTime(0);
             }
         } else {
-            console.error(`Get PR file '${this.data.artist} - ${this.data.name}' failed, code ${res.status}`);
             window.Debug?.log('gameplay', 'Failed to load beatmap file', {
                 artist: this.data.artist,
-                name: this.data.name,
-                status: res.status
+                name: this.data.name
             });
         }
 
