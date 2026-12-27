@@ -170,8 +170,23 @@ export default class Viewport {
             }
         };
 
+        const handleOrientationChange = () => {
+            if (this.trailingTimer !== null) {
+                window.clearTimeout(this.trailingTimer);
+                this.trailingTimer = null;
+            }
+            // Mobile browsers often update innerWidth/innerHeight asynchronously after
+            // orientationchange; sync immediately and re-sync after rotation layout settles.
+            this.syncNow();
+            window.requestAnimationFrame(() => this.syncNow());
+            window.setTimeout(() => this.syncNow(), 160);
+            window.setTimeout(() => this.syncNow(), 400);
+        };
+
         window.addEventListener('resize', handleResize, { passive: true });
-        window.addEventListener('orientationchange', handleResize, { passive: true });
+        window.addEventListener('orientationchange', handleOrientationChange, { passive: true });
+        window.screen?.orientation?.addEventListener?.('change', handleOrientationChange);
+        window.visualViewport?.addEventListener('resize', handleResize, { passive: true });
     }
 
     onResize(listener: () => void): () => void {
