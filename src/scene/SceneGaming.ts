@@ -272,7 +272,7 @@ export default class SceneGaming extends SceneBase {
         const activeY = this.hitObjectWindow.getRailY(0, window.innerHeight);
         const burstColor = isBonus
             ? CYBER_THEME.bonusGold
-            : (objectColor === 1 ? CYBER_THEME.emerald : CYBER_THEME.amber);
+            : (objectColor === 1 ? CYBER_THEME.amber : CYBER_THEME.emerald);
         this.hitObjectWindow.pulseJudgementRing(burstColor);
         this.kiaiVfx.triggerHitBurst(G.constant.JUDGEMENT_LINE_LEFT, activeY, burstColor, isBonus);
         this.comboPopScale = 1.24;
@@ -312,10 +312,10 @@ export default class SceneGaming extends SceneBase {
         const hitInput = this.getHitInputState();
         if (gameplayInputEnabled && hitInput.greenPressed) {
             G.audio.playSE('se/hit-00.mp3');
-            this.hitObjectWindow.pulseJudgementRing(CYBER_THEME.emerald);
+            this.hitObjectWindow.pulseJudgementRing(CYBER_THEME.amber);
         } else if (gameplayInputEnabled && hitInput.orangePressed) {
             G.audio.playSE('se/hit-01.mp3');
-            this.hitObjectWindow.pulseJudgementRing(CYBER_THEME.amber);
+            this.hitObjectWindow.pulseJudgementRing(CYBER_THEME.emerald);
         } else if (gameplayInputEnabled && hitInput.bonusPressed) {
             G.audio.playSE('se/hit-00.mp3');
             this.hitObjectWindow.pulseJudgementRing(CYBER_THEME.bonusGold);

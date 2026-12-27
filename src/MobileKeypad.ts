@@ -125,10 +125,10 @@ function getLayoutForScene(sceneName: string): SceneKeypadLayout | null {
                 mainRows: 3,
                 keys: [
                     { label: 'Esc', keyCode: K.ESC, row: 1, colStart: 1, colSpan: 2, tone: 'danger' },
-                    { label: 'D', keyCode: K.D, row: 2, colStart: 1, colSpan: 2, tone: 'orange' },
-                    { label: 'F', keyCode: K.F, row: 2, colStart: 3, colSpan: 2, tone: 'green' },
-                    { label: 'J', keyCode: K.J, row: 2, colStart: 7, colSpan: 2, tone: 'green' },
-                    { label: 'K', keyCode: K.K, row: 2, colStart: 9, colSpan: 2, tone: 'orange' },
+                    { label: 'D', keyCode: K.D, row: 2, colStart: 1, colSpan: 2, tone: 'green' },
+                    { label: 'F', keyCode: K.F, row: 2, colStart: 3, colSpan: 2, tone: 'orange' },
+                    { label: 'J', keyCode: K.J, row: 2, colStart: 7, colSpan: 2, tone: 'orange' },
+                    { label: 'K', keyCode: K.K, row: 2, colStart: 9, colSpan: 2, tone: 'green' },
                     { label: 'Space', sublabel: 'Bonus', keyCode: K.SPACE, row: 3, colStart: 2, colSpan: 8, tone: 'bonus' }
                 ]
             };
@@ -152,11 +152,11 @@ function getLayoutForScene(sceneName: string): SceneKeypadLayout | null {
                     { label: 'Del', keyCode: K.DELETE, row: 2, colStart: 1, colSpan: 3, zone: 'nav', tone: 'danger' },
                     // Row 3 (ASDF row): S, D, F, [G gap], H, J, K
                     { label: 'S', keyCode: K.S, row: 3, colStart: 3, colSpan: 2, zone: 'main' },
-                    { label: 'D', keyCode: K.D, row: 3, colStart: 5, colSpan: 2, zone: 'main', tone: 'orange' },
-                    { label: 'F', keyCode: K.F, row: 3, colStart: 7, colSpan: 2, zone: 'main', tone: 'green' },
+                    { label: 'D', keyCode: K.D, row: 3, colStart: 5, colSpan: 2, zone: 'main', tone: 'green' },
+                    { label: 'F', keyCode: K.F, row: 3, colStart: 7, colSpan: 2, zone: 'main', tone: 'orange' },
                     { label: 'H', keyCode: K.H, row: 3, colStart: 11, colSpan: 2, zone: 'main', tone: 'accent' },
-                    { label: 'J', keyCode: K.J, row: 3, colStart: 13, colSpan: 2, zone: 'main', tone: 'green' },
-                    { label: 'K', keyCode: K.K, row: 3, colStart: 15, colSpan: 2, zone: 'main', tone: 'orange' },
+                    { label: 'J', keyCode: K.J, row: 3, colStart: 13, colSpan: 2, zone: 'main', tone: 'orange' },
+                    { label: 'K', keyCode: K.K, row: 3, colStart: 15, colSpan: 2, zone: 'main', tone: 'green' },
                     // Row 4 (ZXCV row): Shift, Z | Up
                     { label: 'Shift', keyCode: K.SHIFT, row: 4, colStart: 1, colSpan: 3, zone: 'main', tone: 'modifier', modifier: true },
                     { label: 'Z', keyCode: K.Z, row: 4, colStart: 4, colSpan: 2, zone: 'main' },

@@ -114,16 +114,31 @@ async function fetchCloudBeatmap(songId: string): Promise<LoadedBeatmapResult | 
     }
 }
 
+export function getRequestedBeatmapSource(): 'cloud' | 'static' {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const source = (params.get('source') || '').toLowerCase();
+        if (source === 'static' || source === 'repo' || source === 'local') {
+            return 'static';
+        }
+    } catch {
+        // ignore URL parsing errors
+    }
+    return 'cloud';
+}
+
 export async function loadBeatmap(music: MusicMeta): Promise<LoadedBeatmapResult | null> {
     const songId = getSongId(music);
-    const cloud = await fetchCloudBeatmap(songId);
-    if (cloud) {
-        window.Debug?.log('beatmap-api', 'Loaded beatmap from cloud', {
-            songId,
-            version: cloud.version,
-            updatedAt: cloud.updatedAt
-        });
-        return cloud;
+    if (getRequestedBeatmapSource() !== 'static') {
+        const cloud = await fetchCloudBeatmap(songId);
+        if (cloud) {
+            window.Debug?.log('beatmap-api', 'Loaded beatmap from cloud', {
+                songId,
+                version: cloud.version,
+                updatedAt: cloud.updatedAt
+            });
+            return cloud;
+        }
     }
 
     const res = await fetch(`songs/${music.pr}`);

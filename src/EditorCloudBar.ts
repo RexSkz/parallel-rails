@@ -140,7 +140,7 @@ export default class EditorCloudBar {
             },
             {
                 token,
-                expectedVersion: this.target.cloudVersion,
+                expectedVersion: this.target.cloudVersion ?? 0,
                 force
             }
         );

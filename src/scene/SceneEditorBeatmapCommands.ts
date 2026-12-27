@@ -173,7 +173,7 @@ export function handleSceneEditorBeatmapCommands(scene: SceneEditorCommandTarget
         const command = createInsertHitObjectCommand(
             scene,
             { type: 0, color: 0 },
-            'Insert orange hit object'
+            'Insert green hit object'
         );
         scene.commandHistory.execute(command);
         return true;
@@ -183,7 +183,7 @@ export function handleSceneEditorBeatmapCommands(scene: SceneEditorCommandTarget
         const command = createInsertHitObjectCommand(
             scene,
             { type: 0, color: 1 },
-            'Insert green hit object'
+            'Insert orange hit object'
         );
         scene.commandHistory.execute(command);
         return true;

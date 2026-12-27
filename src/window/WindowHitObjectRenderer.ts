@@ -39,8 +39,8 @@ const GREEN_PALETTE: NotePalette = {
 const BONUS_RADIUS = HITOBJ_CIRCLE_RADIUS * 0.72;
 
 export function getNotePalette(color?: number): NotePalette {
-    // color === 0 -> Orange (D / K), color === 1 -> Green (F / J)
-    return color === 1 ? GREEN_PALETTE : ORANGE_PALETTE;
+    // Taiko-aligned: color === 1 (F / J, Don) -> Orange, color === 0 (D / K, Ka) -> Green
+    return color === 1 ? ORANGE_PALETTE : GREEN_PALETTE;
 }
 
 function getPaletteFromColorPath(colorPath: string): NotePalette {
@@ -125,14 +125,14 @@ function createSliderMiddle(colorPath: string, width: number): Container {
 function createCircleHitObject(obj: HitObject, bpm1000: number, context: RenderContext): HitObjectSprite {
     const sprite = createBaseContainer(obj, bpm1000, context, 'CIRCLE');
     const palette = getNotePalette(obj.color);
-    sprite.addChild(createCircleBody(palette, obj.color === 1 ? 'green' : 'orange'));
+    sprite.addChild(createCircleBody(palette, obj.color === 1 ? 'orange' : 'green'));
     return sprite;
 }
 
 function createSliderHitObject(obj: HitObject, bpm1000: number, context: RenderContext): HitObjectSprite {
     const slider = createBaseContainer(obj, bpm1000, context, 'SLIDER');
     const palette = getNotePalette(obj.color);
-    const colorPath = obj.color === 1 ? 'green' : 'orange';
+    const colorPath = obj.color === 1 ? 'orange' : 'green';
     const body = createCircleBody(palette, `${colorPath}_head`);
     const endCap = createCircleBody(palette, `${colorPath}_tail`);
     const tailTime1000 = obj.pos1000 + (obj.last || 0);

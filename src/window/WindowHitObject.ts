@@ -90,8 +90,8 @@ export default class WindowHitObject extends WindowBase {
         this.currentIndex = 0;
         this.lastUpdated = 0;
         this.colors = {
-            0: 'orange',
-            1: 'green'
+            0: 'green',
+            1: 'orange'
         };
         this.currentRailIndex = 0;
         this.railSwitchState = null;
