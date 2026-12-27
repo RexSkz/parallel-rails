@@ -692,7 +692,7 @@ export default class WindowKiaiVfx extends WindowBase {
             return;
         }
         const cx = w * 0.5;
-        const cy = 68;
+        const cy = G.sceneName === 'SceneEditor' ? 136 : 68;
         const pillW = 148;
         const pillH = 24;
         this.badgeBg.clear();

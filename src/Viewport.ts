@@ -49,8 +49,22 @@ export default class Viewport {
         this.height = realH / scale;
     }
 
+    private syncCssVars() {
+        if (typeof document === 'undefined' || !document.documentElement) {
+            return;
+        }
+        const root = document.documentElement.style;
+        root.setProperty('--pr-scale', this.scale.toFixed(4));
+        // Exact real-pixel offsets aligned with scaled PixiJS chrome (1280x960 logical baseline)
+        root.setProperty('--pr-header-top', `${Math.round(14 * this.scale)}px`);
+        root.setProperty('--pr-gaming-hud-bottom', `${Math.round(78 * this.scale)}px`);
+        root.setProperty('--pr-editor-bar-top', `${Math.round(124 * this.scale)}px`);
+        root.setProperty('--pr-timeline-clearance', `${Math.round(68 * this.scale)}px`);
+    }
+
     syncNow() {
         this.recomputeMetrics();
+        this.syncCssVars();
         if (G.renderer) {
             G.renderer.resize(this.realWidth, this.realHeight);
         }

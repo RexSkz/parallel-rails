@@ -31,10 +31,10 @@ body {
     -webkit-backdrop-filter: blur(12px);
     box-sizing: border-box;
     position: fixed;
-    top: 112px;
+    top: var(--pr-editor-bar-top, 124px);
     left: 6%;
     right: 6%;
-    bottom: 78px;
+    bottom: var(--pr-timeline-clearance, 68px);
     padding: 16px 20px;
     overflow: auto;
     opacity: 0;
@@ -296,17 +296,17 @@ body {
 .bg-brightness-control {
     position: fixed;
     z-index: 8800;
-    top: 14px;
+    top: var(--pr-header-top, 14px);
     right: 16px;
     font-family: Inter, "Segoe UI", Roboto, sans-serif;
 }
 .bg-brightness-control[data-scene="SceneGaming"] {
-    top: 58px;
-    left: 16px;
-    right: auto;
+    top: var(--pr-gaming-hud-bottom, 78px);
+    right: 16px;
+    left: auto;
 }
 .bg-brightness-control[data-scene="SceneEditor"] {
-    top: 110px;
+    top: var(--pr-editor-bar-top, 124px);
     right: 16px;
 }
 .bg-brightness-trigger {
@@ -350,10 +350,6 @@ body {
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.58);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
-}
-.bg-brightness-control[data-scene="SceneGaming"] .bg-brightness-popover {
-    left: 0;
-    right: auto;
 }
 .bg-brightness-popover[hidden] {
     display: none !important;
@@ -656,7 +652,7 @@ body {
 .editor-cloud-bar {
     position: fixed;
     z-index: 8790;
-    top: 110px;
+    top: var(--pr-editor-bar-top, 124px);
     right: 100px;
     display: inline-flex;
     align-items: center;
@@ -712,7 +708,7 @@ body {
 .editor-cloud-toast {
     position: fixed;
     z-index: 9500;
-    top: 148px;
+    top: calc(var(--pr-editor-bar-top, 124px) + 38px);
     right: 16px;
     padding: 8px 14px;
     border-radius: 9px;

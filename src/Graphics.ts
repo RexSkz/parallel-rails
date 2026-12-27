@@ -62,6 +62,21 @@ export default class Graphics {
         rect.alpha = style.opacity ?? 1;
         return rect;
     }
+    private isResponsivePosition<T extends Container>(pos: PositionSpec<T>): boolean {
+        if (typeof pos === 'function') {
+            return true;
+        }
+        if (typeof pos === 'object' && pos) {
+            return Boolean(
+                pos.size === 'cover'
+                || pos.position === 'center'
+                || pos.positionX === 'center'
+                || pos.positionY === 'center'
+            );
+        }
+        return false;
+    }
+
     setPosition<T extends AnimatableSprite>(sprite: T, pos: PositionSpec<T>, global = false): void {
         const renderer: RepaintRenderer<T> = Object.assign(() => {
             const result = this.painter(sprite, pos);
@@ -73,8 +88,13 @@ export default class Graphics {
                 }
             }
         }, { sprite, sceneName: G.sceneName });
-        // add to repaint list
-        G.repaintList[sprite.label] = renderer;
+        // Only register viewport-dependent position specs so static local offsets
+        // (and subsequent manual centering like text.x = ...) are never overwritten on resize.
+        if (this.isResponsivePosition(pos)) {
+            G.repaintList[sprite.label] = renderer;
+        } else {
+            delete G.repaintList[sprite.label];
+        }
         // paint once
         renderer();
     }
