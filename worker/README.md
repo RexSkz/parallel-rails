@@ -24,7 +24,13 @@ pnpm exec wrangler d1 create parallel-rails-db
 pnpm run db:migrate:remote
 ```
 
-4. **配置写接口口令（Secret）**：
+4. 部署 Worker（Cloudflare 会自动为 `parallel-rails-api.rexskz.info` 配置自定义域名与 HTTPS 证书）：
+
+```bash
+pnpm run deploy
+```
+
+5. **配置写接口口令（Secret）**（首次需在部署 Worker 后执行）：
 
 ```bash
 pnpm exec wrangler secret put EDITOR_TOKEN
@@ -32,12 +38,6 @@ pnpm exec wrangler secret put EDITOR_TOKEN
 
 按提示输入你自定义的保存口令（或随机长字符串）。口令仅加密保存在 Cloudflare，不会写入代码仓库。
 也可以在 Cloudflare Dashboard：`Workers & Pages → parallel-rails-api → Settings → Variables and Secrets → Add (Secret)` 添加同名变量 `EDITOR_TOKEN`。
-
-5. 部署 Worker（Cloudflare 会自动为 `parallel-rails-api.rexskz.info` 配置自定义域名与 HTTPS 证书）：
-
-```bash
-pnpm run deploy
-```
 
 6. 验证健康检查：
 

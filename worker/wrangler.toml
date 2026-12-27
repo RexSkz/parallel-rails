@@ -2,6 +2,7 @@ name = "parallel-rails-api"
 main = "src/index.ts"
 compatibility_date = "2026-04-01"
 workers_dev = true
+preview_urls = false
 
 routes = [
   { pattern = "parallel-rails-api.rexskz.info", custom_domain = true }
@@ -13,5 +14,5 @@ ALLOWED_ORIGINS = "https://parallel-rails.rexskz.info,https://rexskz.github.io,h
 [[d1_databases]]
 binding = "DB"
 database_name = "parallel-rails-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "2d2d7822-829d-4590-b194-114ff4849d07"
 migrations_dir = "migrations"
