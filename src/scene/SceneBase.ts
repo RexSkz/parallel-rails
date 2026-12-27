@@ -4,6 +4,7 @@ import { renderLoop } from '../Functions';
 import type { RepaintRenderer, SceneDebugSnapshot } from '../types';
 
 export default class SceneBase {
+    static readonly sceneName: string = 'SceneBase';
     stage: Container;
     fadeInTime: number;
     fadeOutTime: number;
@@ -14,9 +15,10 @@ export default class SceneBase {
     constructor(fadeInTime: number = G.constant.SCENE_SWITCH_TIME, fadeOutTime: number = G.constant.SCENE_SWITCH_TIME) {
         if (fadeInTime < 1) fadeInTime = 1;
         if (fadeOutTime < 1) fadeOutTime = 1;
-        G.sceneName = this.constructor.name;
+        const sceneName = this.getSceneName();
+        G.sceneName = sceneName;
         this.stage = new Container();
-        this.stage.label = this.constructor.name;
+        this.stage.label = sceneName;
         this.stage.alpha = 0;
         G.rootStage.addChild(this.stage);
         this.fadeInTime = fadeInTime;
@@ -26,8 +28,12 @@ export default class SceneBase {
             audio: [],
             graphics: []
         };
-        window.Debug?.log('scene', 'Constructed scene', { scene: this.constructor.name });
+        window.Debug?.log('scene', 'Constructed scene', { scene: sceneName });
         setTimeout(() => this.work(), 0);
+    }
+
+    getSceneName(): string {
+        return (this.constructor as typeof SceneBase).sceneName || this.constructor.name;
     }
 
     async work() {
@@ -49,14 +55,14 @@ export default class SceneBase {
             })));
             G.resource.load(this.resourceToLoad);
             window.Debug?.log('resource', 'Started scene resource load', {
-                scene: this.constructor.name,
+                scene: this.getSceneName(),
                 audio: this.resourceToLoad.audio.length,
                 graphics: this.resourceToLoad.graphics.length
             });
             renderLoop(() => {
                 if (G.resource.remains <= 0) {
                     G.rootStage.removeChild(this.loadingBar);
-                    window.Debug?.log('resource', 'Finished scene resource load', { scene: this.constructor.name });
+                    window.Debug?.log('resource', 'Finished scene resource load', { scene: this.getSceneName() });
                     resolve();
                     return false;
                 }
@@ -89,8 +95,8 @@ export default class SceneBase {
                 if (G.scene !== this) {
                     G.lock.sceneSwitch = true;
                     window.Debug?.log('scene', 'Leaving scene loop', {
-                        from: this.constructor.name,
-                        to: G.scene?.constructor?.name || 'UnknownScene'
+                        from: this.getSceneName(),
+                        to: (typeof G.scene?.getSceneName === 'function' ? G.scene.getSceneName() : G.scene?.constructor?.name) || 'UnknownScene'
                     });
                     resolve();
                     return false;
@@ -122,7 +128,7 @@ export default class SceneBase {
 
     debugSnapshot(): SceneDebugSnapshot {
         return {
-            scene: this.constructor.name,
+            scene: this.getSceneName(),
             summary: this.debugSummary(),
             stage: {
                 alpha: Number(this.stage.alpha.toFixed(3)),

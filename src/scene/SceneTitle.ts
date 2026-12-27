@@ -9,6 +9,7 @@ import SceneMusicSelect from './SceneMusicSelect';
 import type { SceneDebugSnapshot } from '../types';
 
 export default class SceneTitle extends SceneBase {
+    static readonly sceneName = 'SceneTitle';
     titleTextTimer: number;
     titleText: string;
     randomChr: { pos: number; bak: string };
@@ -98,7 +99,7 @@ export default class SceneTitle extends SceneBase {
     debugSnapshot(): SceneDebugSnapshot {
         return {
             ...super.debugSnapshot(),
-            scene: this.constructor.name,
+            scene: this.getSceneName(),
             summary: this.debugSummary(),
             title: {
                 timer: this.titleTextTimer,

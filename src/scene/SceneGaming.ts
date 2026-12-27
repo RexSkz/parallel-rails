@@ -20,6 +20,7 @@ import { applyScore, createScoreState } from '../gameplay/GameScoreTracker';
  * @class
  */
 export default class SceneGaming extends SceneBase {
+    static readonly sceneName = 'SceneGaming';
     musicId: number;
     music: MusicMeta;
     audio!: SoundHandle;
@@ -347,7 +348,7 @@ export default class SceneGaming extends SceneBase {
     debugSnapshot(): SceneDebugSnapshot {
         return {
             ...super.debugSnapshot(),
-            scene: this.constructor.name,
+            scene: this.getSceneName(),
             summary: this.debugSummary(),
             beatmap: {
                 artist: this.data.artist,

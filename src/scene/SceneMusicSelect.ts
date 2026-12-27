@@ -23,6 +23,7 @@ const {
 } = G.constant;
 
 export default class SceneMusicSelect extends SceneBase {
+    static readonly sceneName = 'SceneMusicSelect';
     selected: number;
     loadingTextSprite!: ReturnType<typeof G.graphics.createText>;
     musicListSprite!: ReturnType<typeof G.graphics.createSprite>;
@@ -168,7 +169,7 @@ export default class SceneMusicSelect extends SceneBase {
         const current = G.musics?.[this.selected] as MusicMeta | undefined;
         return {
             ...super.debugSnapshot(),
-            scene: this.constructor.name,
+            scene: this.getSceneName(),
             summary: this.debugSummary(),
             selected: {
                 index: this.selected,

@@ -22,6 +22,7 @@ function getRank(score: number, totalObjects: number, hitResults: Record<string,
 }
 
 export default class SceneScore extends SceneBase {
+    static readonly sceneName = 'SceneScore';
     bgUrl: string;
     music: MusicMeta;
     scorePoints: Record<number, number>;
@@ -120,7 +121,7 @@ export default class SceneScore extends SceneBase {
     debugSnapshot(): SceneDebugSnapshot {
         return {
             ...super.debugSnapshot(),
-            scene: this.constructor.name,
+            scene: this.getSceneName(),
             summary: this.debugSummary(),
             result: {
                 score: this.score,

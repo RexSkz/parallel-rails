@@ -34,6 +34,7 @@ function formatTimingPointRows(timingPoints: TimingPoint[]) {
 }
 
 export default class SceneEditor extends SceneBase {
+    static readonly sceneName = 'SceneEditor';
     name: string;
     musicId: number;
     music: MusicMeta;
@@ -312,7 +313,7 @@ export default class SceneEditor extends SceneBase {
     debugSnapshot(): SceneDebugSnapshot {
         return {
             ...super.debugSnapshot(),
-            scene: this.constructor.name,
+            scene: this.getSceneName(),
             summary: this.debugSummary(),
             beatmap: {
                 artist: this.data.artist,
