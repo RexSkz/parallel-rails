@@ -51,12 +51,9 @@ class ParallelRails {
         canvas.style.left = '0';
         canvas.style.right = '0';
         canvas.style.bottom = '0';
-        G.renderer.resize(window.innerWidth, window.innerHeight);
-        window.addEventListener('resize', () => {
-            G.windowResized = true;
-            G.renderer.resize(window.innerWidth, window.innerHeight);
-        });
-        // append the canvas of renverer's view to page
+        G.viewport.syncNow();
+        G.viewport.bindResizeListener();
+        // append the canvas of renderer's view to page
         target.appendChild(canvas);
     }
 

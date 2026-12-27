@@ -79,20 +79,22 @@ export default class Graphics {
         renderer();
     }
     painter<T extends Container>(sprite: T, pos: PositionSpec<T>): PaintResult {
-        const w = window.innerWidth;
-        const h = window.innerHeight;
+        const w = G.viewport.width;
+        const h = G.viewport.height;
         let result: PaintResult = {};
         if (typeof pos === 'function') {
-            result = pos(w, h, sprite);
-        } else if (typeof pos === 'object') {
-            result = pos;
+            result = { ...pos(w, h, sprite) };
+        } else if (typeof pos === 'object' && pos) {
+            result = { ...pos };
         } else {
             console.error('Param `pos` must be a function or object!');
         }
         if (result.size === 'cover') {
-            const ratio = Math.max(w / sprite.width, h / sprite.height);
-            result.width = sprite.width * ratio;
-            result.height = sprite.height * ratio;
+            const baseW = sprite instanceof Sprite && sprite.texture.width > 0 ? sprite.texture.width : Math.max(1, sprite.width);
+            const baseH = sprite instanceof Sprite && sprite.texture.height > 0 ? sprite.texture.height : Math.max(1, sprite.height);
+            const ratio = Math.max(w / baseW, h / baseH);
+            result.width = baseW * ratio;
+            result.height = baseH * ratio;
         }
         if (result.position === 'center') {
             delete result.position;

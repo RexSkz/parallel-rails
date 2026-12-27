@@ -265,7 +265,7 @@ export default class SceneEditor extends SceneBase {
         }
         this.updateInputs();
         this.updatePlayFromTime();
-        const activeRailY = this.hitObjectWindow.getRailY(0, window.innerHeight);
+        const activeRailY = this.hitObjectWindow.getRailY(0, G.viewport.height);
         this.kiaiVfx.update(this.data.currentTime * 1000, this.data.timingPoints, activeRailY, this.audio);
         const kiaiState = this.kiaiVfx.getState();
         this.updateTimingWindow(kiaiState.isKiai);
@@ -274,6 +274,16 @@ export default class SceneEditor extends SceneBase {
         this.hitObjectWindow.update(this.data.currentTime, kiaiState);
         this.keyStateWindow.update();
         this.cloudBar?.syncStatus();
+    }
+
+    onResize() {
+        const currentTime1000 = this.data.currentTime * 1000;
+        const activeRailY = this.hitObjectWindow?.getRailY(0, G.viewport.height) ?? (G.viewport.height * 0.5);
+        this.kiaiVfx?.update(currentTime1000, this.data.timingPoints, activeRailY, this.audio);
+        this.timeRulerWindow?.repaintAllTimingPoints(currentTime1000);
+        this.timeRulerWindow?.renderMiniHitObjects(currentTime1000, this.data.hitObjects);
+        this.hitObjectWindow?.refreshCurrentLayout();
+        this.timingWindow?.update(this.data.currentTime, Boolean(this.kiaiVfx?.getState().isKiai));
     }
 
     onTerminate() {

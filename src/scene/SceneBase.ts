@@ -157,6 +157,8 @@ export default class SceneBase {
         ];
     }
 
+    onResize() {}
+
     calcRepaintItems() {
         if (G.windowResized) {
             for (const id in G.repaintList) {
@@ -166,6 +168,7 @@ export default class SceneBase {
                 }
                 (item as RepaintRenderer)();
             }
+            this.onResize();
             G.windowResized = false;
         }
     }

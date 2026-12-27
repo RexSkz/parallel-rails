@@ -73,7 +73,7 @@ export default class WindowTimeRuler extends WindowBase {
     renderMiniHitObjects(relativeTime: number, hitObjects: HitObject[]) {
         const g = this.miniObjectsGraphics;
         g.clear();
-        const w = window.innerWidth;
+        const w = G.viewport.width;
         const laneY = -12;
 
         // Subtle horizontal overview track rail
@@ -176,7 +176,7 @@ export default class WindowTimeRuler extends WindowBase {
         let position = -Infinity;
         while (this.timeLineObject.length > 0) {
             position = JUDGEMENT_LINE_LEFT + Math.floor(this.zoom * this.timeLineObject[this.timeLineObject.length - 1].time);
-            if (Math.floor(-relativeTime * this.zoom) + position > window.innerWidth) {
+            if (Math.floor(-relativeTime * this.zoom) + position > G.viewport.width) {
                 this.timeLineObject.pop();
                 const removed = this.timeLinesInner.removeChildAt(this.timeLinesInner.children.length - 1);
                 removed?.destroy({ children: true });
@@ -240,7 +240,7 @@ export default class WindowTimeRuler extends WindowBase {
         let tickIndex = nextPos.tickIndex;
         let time = nextPos.time;
         position = JUDGEMENT_LINE_LEFT + Math.floor(this.zoom * time);
-        while (Math.floor(-relativeTime * this.zoom) + position <= window.innerWidth) {
+        while (Math.floor(-relativeTime * this.zoom) + position <= G.viewport.width) {
             const stepped = G.tick.nextCursor(nextPos);
             if (!Number.isFinite(stepped.time) || stepped.time <= time) {
                 break;
@@ -332,7 +332,7 @@ export default class WindowTimeRuler extends WindowBase {
         position = JUDGEMENT_LINE_LEFT + Math.floor(this.zoom * time);
         let nextPos = pos;
         let nextTime = time;
-        while (Math.floor(-relativeTime * this.zoom) + position <= window.innerWidth) {
+        while (Math.floor(-relativeTime * this.zoom) + position <= G.viewport.width) {
             const stepped = G.tick.nextCursor(nextPos);
             if (!Number.isFinite(stepped.time) || stepped.time <= nextTime) {
                 break;

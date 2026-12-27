@@ -55,8 +55,8 @@ export default class WindowTiming extends WindowBase {
     update(currentTime: number, isKiai = false) {
         this.currentTime = Math.max(0, Math.min(currentTime, this.duration));
         this.timingTextSprite.text = `${formatTime(this.currentTime)} / ${formatTime(this.duration)}`;
-        const w = window.innerWidth;
-        const h = window.innerHeight;
+        const w = G.viewport.width;
+        const h = G.viewport.height;
         const marginX = w * (1 - TIMING_WINDOW_WIDTH_PERCENT) * 0.5;
         const trackW = w * TIMING_WINDOW_WIDTH_PERCENT;
         this.timingTextSprite.x = marginX + trackW - this.timingTextSprite.width;
@@ -65,8 +65,8 @@ export default class WindowTiming extends WindowBase {
     }
 
     private repaintBar(isKiai: boolean) {
-        const w = window.innerWidth;
-        const h = window.innerHeight;
+        const w = G.viewport.width;
+        const h = G.viewport.height;
         const marginX = w * (1 - TIMING_WINDOW_WIDTH_PERCENT) * 0.5;
         const trackW = w * TIMING_WINDOW_WIDTH_PERCENT;
         const trackY = h - TIMING_WINDOW_HEIGHT + 4;

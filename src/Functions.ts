@@ -22,7 +22,7 @@ export function setPosition<T extends AnimatableSprite>(sprite: T, func: Positio
         return;
     }
     const painter: RepaintRenderer<T> = Object.assign(() => {
-        const result = typeof func === 'function' ? func(window.innerWidth, window.innerHeight, sprite) : func;
+        const result = typeof func === 'function' ? func(G.viewport.width, G.viewport.height, sprite) : func;
         if (result) {
             for (const key in result) {
                 Reflect.set(sprite, key, result[key]);
@@ -161,8 +161,3 @@ export function appendTimingPointEditingWindow(timFunc: (timingPoints: TimingPoi
     document.body.appendChild(w);
     return w;
 }
-
-// when window is resized, recalculate the position of elements in paint list
-window.addEventListener('resize', () => {
-    G.windowResized = true;
-});

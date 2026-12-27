@@ -3,6 +3,7 @@
  */
 
 import { Graphics, Text } from 'pixi.js';
+import G from '../Global';
 import { CYBER_THEME } from '../Theme';
 import WindowBase from './WindowBase';
 
@@ -118,7 +119,7 @@ export default class WindowRankGauge extends WindowBase {
     }
 
     private getGeometry() {
-        const w = window.innerWidth;
+        const w = G.viewport.width;
         const barW = Math.max(240, Math.min(440, w * 0.36));
         const barH = 10;
         const x = Math.round((w - barW) * 0.5);
@@ -219,7 +220,7 @@ export default class WindowRankGauge extends WindowBase {
         this.repaint();
     }
 
-    private repaint() {
+    repaint() {
         const { x, y, barW, barH } = this.getGeometry();
         const tier = getTierForProgress(this.displayProgress);
         const fillW = barW * Math.min(1, Math.max(0, this.displayProgress));

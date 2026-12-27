@@ -1,0 +1,100 @@
+/**
+ * Responsive viewport controller anchored to the 1280x960 design baseline.
+ * Scales PixiJS rootStage uniformly so all game objects keep consistent proportions
+ * across landscape resolutions while stretching edge-to-edge without letterboxing.
+ */
+
+import G from './Global';
+
+export const DESIGN_WIDTH = 1280;
+export const DESIGN_HEIGHT = 960;
+const RESIZE_THROTTLE_MS = 80;
+
+export default class Viewport {
+    realWidth: number;
+    realHeight: number;
+    width: number;
+    height: number;
+    scale: number;
+
+    private bound: boolean;
+    private lastRunAt: number;
+    private trailingTimer: number | null;
+    private listeners: Set<() => void>;
+
+    constructor() {
+        this.realWidth = DESIGN_WIDTH;
+        this.realHeight = DESIGN_HEIGHT;
+        this.width = DESIGN_WIDTH;
+        this.height = DESIGN_HEIGHT;
+        this.scale = 1;
+        this.bound = false;
+        this.lastRunAt = 0;
+        this.trailingTimer = null;
+        this.listeners = new Set();
+        this.recomputeMetrics();
+    }
+
+    private recomputeMetrics() {
+        const realW = typeof window !== 'undefined' ? Math.max(1, window.innerWidth) : DESIGN_WIDTH;
+        const realH = typeof window !== 'undefined' ? Math.max(1, window.innerHeight) : DESIGN_HEIGHT;
+        const rawScale = Math.min(realW / DESIGN_WIDTH, realH / DESIGN_HEIGHT);
+        const scale = Math.min(4, Math.max(0.25, Number.isFinite(rawScale) ? rawScale : 1));
+
+        this.realWidth = realW;
+        this.realHeight = realH;
+        this.scale = scale;
+        // Logical dimensions are always >= 1280x960, filling the entire landscape screen cleanly
+        this.width = realW / scale;
+        this.height = realH / scale;
+    }
+
+    syncNow() {
+        this.recomputeMetrics();
+        if (G.renderer) {
+            G.renderer.resize(this.realWidth, this.realHeight);
+        }
+        if (G.rootStage) {
+            G.rootStage.scale.set(this.scale, this.scale);
+        }
+        G.windowResized = true;
+        this.lastRunAt = performance.now();
+        for (const listener of this.listeners) {
+            listener();
+        }
+    }
+
+    bindResizeListener() {
+        if (this.bound || typeof window === 'undefined') {
+            return;
+        }
+        this.bound = true;
+
+        const handleResize = () => {
+            const now = performance.now();
+            const elapsed = now - this.lastRunAt;
+            if (elapsed >= RESIZE_THROTTLE_MS) {
+                if (this.trailingTimer !== null) {
+                    window.clearTimeout(this.trailingTimer);
+                    this.trailingTimer = null;
+                }
+                this.syncNow();
+            } else if (this.trailingTimer === null) {
+                this.trailingTimer = window.setTimeout(() => {
+                    this.trailingTimer = null;
+                    this.syncNow();
+                }, RESIZE_THROTTLE_MS - elapsed);
+            }
+        };
+
+        window.addEventListener('resize', handleResize, { passive: true });
+        window.addEventListener('orientationchange', handleResize, { passive: true });
+    }
+
+    onResize(listener: () => void): () => void {
+        this.listeners.add(listener);
+        return () => {
+            this.listeners.delete(listener);
+        };
+    }
+}

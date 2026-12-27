@@ -171,7 +171,7 @@ export default class WindowHitObject extends WindowBase {
         this.railGuideLines = [];
         const renderedRailIndex = this.getRenderedRailIndex(this.lastUpdated);
         const centerWorldRailIndex = Math.round(renderedRailIndex);
-        const visibleCount = Math.ceil(window.innerHeight / RAIL_MARGIN) + 4;
+        const visibleCount = Math.ceil(G.viewport.height / RAIL_MARGIN) + 4;
         for (let offset = -visibleCount; offset <= visibleCount; offset++) {
             const railIndex = centerWorldRailIndex + offset;
             const guide = new Graphics();
@@ -265,8 +265,8 @@ export default class WindowHitObject extends WindowBase {
     }
 
     repaintRailGuides() {
-        const w = window.innerWidth;
-        const h = window.innerHeight;
+        const w = G.viewport.width;
+        const h = G.viewport.height;
         const renderedRailIndex = this.getRenderedRailIndex(this.lastUpdated);
         const centerWorldRailIndex = Math.round(renderedRailIndex);
         const visibleCount = Math.ceil(h / RAIL_MARGIN) + 4;
@@ -329,7 +329,7 @@ export default class WindowHitObject extends WindowBase {
     }
 
     repaintJudgementZone() {
-        const h = window.innerHeight;
+        const h = G.viewport.height;
         const top = TIME_RULER_WINDOW_HEIGHT + HITOBJ_WINDOW_PADDING;
         const bottom = h - TIMING_WINDOW_HEIGHT - HITOBJ_WINDOW_PADDING * 1.4;
         const activeY = this.getRailY(0, h);
@@ -434,7 +434,7 @@ export default class WindowHitObject extends WindowBase {
             return;
         }
         const renderedRailIndex = this.getRenderedRailIndex(time1000);
-        const railY = this.getRailY(sprite.railIndex - renderedRailIndex, window.innerHeight);
+        const railY = this.getRailY(sprite.railIndex - renderedRailIndex, G.viewport.height);
         const positionX = calculateHitObjectX(sprite.bpm1000, obj.pos1000, time1000);
         sprite.railY = railY;
 
@@ -579,7 +579,7 @@ export default class WindowHitObject extends WindowBase {
                 break;
             }
             const x = calculateHitObjectX(findBpmAtTime(this.timingPoints, forwardCursor.time), forwardCursor.time, this.lastUpdated);
-            if (x > window.innerWidth) {
+            if (x > G.viewport.width) {
                 break;
             }
             visibleTicks.push({ time: forwardCursor.time, isMeasureStart: forwardCursor.mod.tick === 0 });
@@ -611,7 +611,7 @@ export default class WindowHitObject extends WindowBase {
         const guide = new Graphics();
         guide.label = `${isMeasureStart ? 'MEASURE' : 'PRIMARY_BEAT'}_GUIDE_${tickTime1000}`;
         const top = TIME_RULER_WINDOW_HEIGHT + HITOBJ_WINDOW_PADDING;
-        const bottom = window.innerHeight - TIMING_WINDOW_HEIGHT - HITOBJ_WINDOW_PADDING;
+        const bottom = G.viewport.height - TIMING_WINDOW_HEIGHT - HITOBJ_WINDOW_PADDING;
         if (isMeasureStart) {
             // Highlight every M-start vertical barline cleanly without text clutter
             guide.moveTo(x, top).lineTo(x, bottom);
@@ -795,8 +795,8 @@ export default class WindowHitObject extends WindowBase {
         const duration1000 = Math.max(1, obj.duration1000 || 1000);
         const startX = calculateHitObjectX(sprite.bpm1000, obj.pos1000, time1000);
         const targetX = calculateHitObjectX(sprite.bpm1000, obj.pos1000 + duration1000, time1000);
-        const viewW = window.innerWidth;
-        const viewH = window.innerHeight;
+        const viewW = G.viewport.width;
+        const viewH = G.viewport.height;
 
         // Cull curves completely outside horizontal viewport or long after switch finishes in gameplay
         const postSwitchFade = !this.isEditMode && targetX < JUDGEMENT_LINE_LEFT

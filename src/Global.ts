@@ -11,6 +11,7 @@ import Input from './Input';
 import Resource from './Resource';
 import Settings from './Settings';
 import Tick from './Tick';
+import Viewport from './Viewport';
 import DataConstants from './data/DataConstants';
 import { Container } from 'pixi.js';
 import type { RepaintRenderer } from './types';
@@ -35,6 +36,8 @@ function createGlobalState() {
         settings: new Settings(),
         // tick
         tick: new Tick(),
+        // responsive 1280x960 viewport controller
+        viewport: new Viewport(),
         // for window resizing
         windowResized: false,
         repaintList: {} as Record<string, RepaintRenderer<any>>,

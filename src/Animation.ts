@@ -43,7 +43,7 @@ export default class Animation {
         const start: Record<string, unknown> = {};
         let result: PaintResult = {};
         if (typeof end === 'function') {
-            result = end(window.innerWidth, window.innerHeight, sprite);
+            result = end(G.viewport.width, G.viewport.height, sprite);
         } else if (typeof end === 'object' && end) {
             result = end;
         } else {
@@ -77,7 +77,7 @@ export default class Animation {
             ++item.currentFrames;
             let result: PaintResult = {};
             if (typeof item.end === 'function') {
-                result = item.end(window.innerWidth, window.innerHeight, item.sprite);
+                result = item.end(G.viewport.width, G.viewport.height, item.sprite);
             } else if (typeof item.end === 'object' && item.end) {
                 result = item.end;
             }

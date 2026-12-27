@@ -646,7 +646,7 @@ export default class SceneGaming extends SceneBase {
         if (judgement <= 0) {
             return;
         }
-        const activeY = this.hitObjectWindow.getRailY(0, window.innerHeight);
+        const activeY = this.hitObjectWindow.getRailY(0, G.viewport.height);
         const burstColor = isBonus
             ? CYBER_THEME.bonusGold
             : (objectColor === 1 ? CYBER_THEME.amber : CYBER_THEME.emerald);
@@ -686,7 +686,7 @@ export default class SceneGaming extends SceneBase {
             }
         }
 
-        const activeRailY = this.hitObjectWindow.getRailY(0, window.innerHeight);
+        const activeRailY = this.hitObjectWindow.getRailY(0, G.viewport.height);
         this.kiaiVfx.update(time * 1000, this.data.timingPoints, activeRailY, this.audio);
         const kiaiState = this.kiaiVfx.getState();
 
@@ -950,6 +950,15 @@ export default class SceneGaming extends SceneBase {
             notePressed,
             anyPressed: notePressed || bonusPressed
         };
+    }
+
+    onResize() {
+        const currentTime = this.paused && this.countDownTime === null ? this.pausedAtTime : this.data.currentTime;
+        const activeRailY = this.hitObjectWindow?.getRailY(0, G.viewport.height) ?? (G.viewport.height * 0.5);
+        this.kiaiVfx?.update(currentTime * 1000, this.data.timingPoints, activeRailY, this.paused ? null : this.audio);
+        this.hitObjectWindow?.refreshCurrentLayout();
+        this.rankGaugeWindow?.repaint();
+        this.timingWindow?.update(currentTime, Boolean(this.kiaiVfx?.getState().isKiai));
     }
 
     onTerminate() {

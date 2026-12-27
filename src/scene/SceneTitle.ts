@@ -193,8 +193,8 @@ export default class SceneTitle extends SceneBase {
     }
 
     private drawAmbientRails() {
-        const w = window.innerWidth;
-        const h = window.innerHeight;
+        const w = G.viewport.width;
+        const h = G.viewport.height;
         this.railAmbient.clear();
         const centerY = h * 0.5;
         for (let i = -2; i <= 2; i++) {

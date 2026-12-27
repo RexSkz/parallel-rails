@@ -222,8 +222,8 @@ export default class WindowKiaiVfx extends WindowBase {
     }
 
     update(time1000: number, timingPoints: TimingPoint[], activeRailY: number, audio?: SoundHandle | null) {
-        const w = window.innerWidth;
-        const h = window.innerHeight;
+        const w = G.viewport.width;
+        const h = G.viewport.height;
 
         const tpIndex = this.findActiveTimingPointIndex(timingPoints, time1000);
         const tp = tpIndex >= 0 ? timingPoints[tpIndex] : null;

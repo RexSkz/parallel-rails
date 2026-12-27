@@ -413,7 +413,7 @@ export default class SceneMusicSelect extends SceneBase {
         for (const entry of this.stationCards) {
             const isSelected = entry.index === this.selected;
             const offset = entry.index - this.selected;
-            const w = window.innerWidth;
+            const w = G.viewport.width;
             const cardW = this.getStationCardWidth(w);
 
             entry.bg.clear();
@@ -545,6 +545,12 @@ export default class SceneMusicSelect extends SceneBase {
             this.syncSelectionVisuals(false);
         } else if (G.input.isPressed(G.input.ENTER)) {
             this.launchSelected();
+        }
+    }
+
+    onResize() {
+        if (this.stationCards.length > 0) {
+            this.syncSelectionVisuals(true);
         }
     }
 

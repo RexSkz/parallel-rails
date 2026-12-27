@@ -560,7 +560,7 @@ export default class MobileKeypad {
         this.header.addEventListener('pointerup', endDrag);
         this.header.addEventListener('pointercancel', endDrag);
 
-        window.addEventListener('resize', () => {
+        G.viewport.onResize(() => {
             this.applyPosition();
         });
 

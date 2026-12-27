@@ -58,7 +58,7 @@ function createBaseContainer(obj: HitObject, bpm1000: number, context: RenderCon
     const size = obj.type === 2 ? BONUS_RADIUS * 2 : HITOBJ_CIRCLE_RADIUS * 2;
     container.pivot.set(size * 0.5, size * 0.5);
     container.x = positionX;
-    container.y = context.defaultRailY(window.innerHeight);
+    container.y = context.defaultRailY(G.viewport.height);
     return container;
 }
 
