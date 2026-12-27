@@ -24,6 +24,7 @@ export default class Settings {
     private listeners: Set<BrightnessListener>;
     private root: HTMLDivElement | null;
     private triggerBtn: HTMLButtonElement | null;
+    private fullscreenBtn: HTMLButtonElement | null;
     private popover: HTMLDivElement | null;
     private slider: HTMLInputElement | null;
     private valueLabel: HTMLSpanElement | null;
@@ -36,6 +37,7 @@ export default class Settings {
         this.listeners = new Set();
         this.root = null;
         this.triggerBtn = null;
+        this.fullscreenBtn = null;
         this.popover = null;
         this.slider = null;
         this.valueLabel = null;
@@ -106,11 +108,19 @@ export default class Settings {
         popover.appendChild(presetsRow);
 
         root.appendChild(trigger);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.type = 'button';
+        fullscreenBtn.className = 'fullscreen-toggle-btn';
+        fullscreenBtn.hidden = !this.isFullscreenSupported();
+        root.appendChild(fullscreenBtn);
+
         root.appendChild(popover);
         document.body.appendChild(root);
 
         this.root = root;
         this.triggerBtn = trigger;
+        this.fullscreenBtn = fullscreenBtn;
         this.popover = popover;
         this.slider = slider;
         this.valueLabel = valueLabel;
@@ -120,6 +130,16 @@ export default class Settings {
             this.setOpen(!this.open);
             trigger.blur();
         });
+
+        fullscreenBtn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            void this.toggleFullscreen();
+            fullscreenBtn.blur();
+        });
+
+        const syncFs = () => this.updateFullscreenUi();
+        document.addEventListener('fullscreenchange', syncFs);
+        document.addEventListener('webkitfullscreenchange', syncFs);
 
         slider.addEventListener('input', () => {
             const pct = Number(slider.value) / 100;
@@ -149,6 +169,74 @@ export default class Settings {
         });
 
         this.updateUi();
+        this.updateFullscreenUi();
+    }
+
+    private isFullscreenSupported(): boolean {
+        if (typeof document === 'undefined') {
+            return false;
+        }
+        const doc = document as Document & { webkitFullscreenEnabled?: boolean };
+        const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+        return Boolean(doc.fullscreenEnabled || doc.webkitFullscreenEnabled || el.requestFullscreen || el.webkitRequestFullscreen);
+    }
+
+    private isFullscreenActive(): boolean {
+        if (typeof document === 'undefined') {
+            return false;
+        }
+        const doc = document as Document & { webkitFullscreenElement?: Element | null };
+        return Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
+    }
+
+    private async toggleFullscreen() {
+        const doc = document as Document & {
+            webkitFullscreenElement?: Element | null;
+            webkitExitFullscreen?: () => Promise<void> | void;
+        };
+        const el = document.documentElement as HTMLElement & {
+            webkitRequestFullscreen?: () => Promise<void> | void;
+        };
+        try {
+            if (this.isFullscreenActive()) {
+                if (doc.exitFullscreen) {
+                    await doc.exitFullscreen();
+                } else if (doc.webkitExitFullscreen) {
+                    await doc.webkitExitFullscreen();
+                }
+            } else {
+                if (el.requestFullscreen) {
+                    await el.requestFullscreen({ navigationUI: 'hide' });
+                } else if (el.webkitRequestFullscreen) {
+                    await el.webkitRequestFullscreen();
+                }
+                // Best-effort landscape lock on mobile browsers once fullscreen is granted
+                const orientation = window.screen?.orientation as (ScreenOrientation & {
+                    lock?: (mode: string) => Promise<void>;
+                }) | undefined;
+                if (orientation?.lock) {
+                    void orientation.lock('landscape').catch(() => {});
+                }
+            }
+        } catch {
+            // Ignore browser policy rejections
+        } finally {
+            this.updateFullscreenUi();
+            G.viewport.syncNow();
+        }
+    }
+
+    private updateFullscreenUi() {
+        if (!this.fullscreenBtn) {
+            return;
+        }
+        const active = this.isFullscreenActive();
+        this.fullscreenBtn.classList.toggle('is-active', active);
+        this.fullscreenBtn.title = active ? '退出全屏' : '进入全屏';
+        this.fullscreenBtn.setAttribute('aria-label', active ? '退出全屏' : '进入全屏');
+        this.fullscreenBtn.innerHTML = active
+            ? '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4"/></svg>'
+            : '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg>';
     }
 
     syncScene() {

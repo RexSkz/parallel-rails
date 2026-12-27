@@ -193,6 +193,8 @@ export default class Viewport {
         window.addEventListener('orientationchange', handleOrientationChange, { passive: true });
         window.screen?.orientation?.addEventListener?.('change', handleOrientationChange);
         window.visualViewport?.addEventListener('resize', handleResize, { passive: true });
+        document.addEventListener('fullscreenchange', handleOrientationChange);
+        document.addEventListener('webkitfullscreenchange', handleOrientationChange);
     }
 
     onResize(listener: () => void): () => void {

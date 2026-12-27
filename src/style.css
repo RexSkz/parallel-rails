@@ -294,12 +294,15 @@ body {
     background: rgba(6, 11, 20, 0.45);
 }
 
-/* Cyber Transit Adjustable Background Brightness Control */
+/* Cyber Transit Adjustable Background Brightness & Fullscreen Controls */
 .bg-brightness-control {
     position: fixed;
     z-index: 8800;
     top: var(--pr-header-top, 14px);
     right: 16px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-family: Inter, "Segoe UI", Roboto, sans-serif;
 }
 .bg-brightness-control[data-scene="SceneGaming"] {
@@ -331,9 +334,35 @@ body {
     transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 .bg-brightness-trigger:hover,
-.bg-brightness-control.is-open .bg-brightness-trigger {
+.bg-brightness-control.is-open .bg-brightness-trigger,
+.fullscreen-toggle-btn:hover,
+.fullscreen-toggle-btn.is-active {
     border-color: #38e8ff;
     background: rgba(15, 31, 56, 0.92);
+}
+.fullscreen-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid rgba(56, 189, 248, 0.42);
+    background: rgba(11, 21, 38, 0.76);
+    color: #e2f2ff;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.fullscreen-toggle-btn.is-active {
+    color: #67e8f9;
+    box-shadow: 0 0 12px rgba(56, 232, 255, 0.35);
+}
+.fullscreen-toggle-btn[hidden] {
+    display: none !important;
 }
 .bg-brightness-icon {
     color: #facc15;
@@ -674,7 +703,7 @@ body {
     position: fixed;
     z-index: 8790;
     top: var(--pr-editor-bar-top, 124px);
-    right: 100px;
+    right: 138px;
     display: inline-flex;
     align-items: center;
     gap: 6px;
