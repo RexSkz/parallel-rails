@@ -271,6 +271,7 @@ export default class SceneEditor extends SceneBase {
         this.kiaiVfx.update(this.data.currentTime * 1000, this.data.timingPoints, activeRailY, this.audio);
         const kiaiState = this.kiaiVfx.getState();
         this.updateTimingWindow(kiaiState.isKiai);
+        this.timeRulerWindow.renderMiniHitObjects(this.data.currentTime * 1000, this.data.hitObjects);
         this.updatePlaybackHitSounds();
         this.hitObjectWindow.update(this.data.currentTime, kiaiState);
         this.keyStateWindow.update();
@@ -298,7 +299,9 @@ export default class SceneEditor extends SceneBase {
         G.tick.tp = this.data.timingPoints;
         const currentTime1000 = this.data.currentTime * 1000;
         this.pos = G.tick.createCursorByTime(currentTime1000);
+        this.timingWindow.setTimingPoints(this.data.timingPoints);
         this.timeRulerWindow.repaintAllTimingPoints(currentTime1000);
+        this.timeRulerWindow.renderMiniHitObjects(currentTime1000, this.data.hitObjects);
         if (this.hitObjectWindow) {
             this.hitObjectWindow.timingPoints = this.data.timingPoints;
             this.hitObjectWindow.hitObjects = this.data.hitObjects;

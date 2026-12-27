@@ -6,6 +6,7 @@ import { Graphics, Text } from 'pixi.js';
 import G from '../Global';
 import { formatTime } from '../Functions';
 import { CYBER_THEME } from '../Theme';
+import type { TimingPoint } from '../types';
 import WindowBase from './WindowBase';
 
 const {
@@ -17,6 +18,7 @@ const {
 export default class WindowTiming extends WindowBase {
     currentTime: number;
     duration: number;
+    timingPoints: TimingPoint[];
     barGraphics: Graphics;
     timingTextSprite: Text;
 
@@ -24,6 +26,7 @@ export default class WindowTiming extends WindowBase {
         super();
         this.currentTime = currentTime;
         this.duration = Math.max(duration, 0.001);
+        this.timingPoints = [];
 
         this.barGraphics = new Graphics();
         this.barGraphics.label = 'CYBER_TIMING_BAR';
@@ -43,6 +46,10 @@ export default class WindowTiming extends WindowBase {
         );
         this.stage.addChild(this.timingTextSprite);
         this.repaintBar(false);
+    }
+
+    setTimingPoints(timingPoints: TimingPoint[]) {
+        this.timingPoints = timingPoints;
     }
 
     update(currentTime: number, isKiai = false) {
@@ -88,6 +95,42 @@ export default class WindowTiming extends WindowBase {
                 color: accentColor,
                 alpha: 0.95
             });
+        }
+        // Editor Kiai time spans highlighted in luminous Kiai orange
+        if (this.timingPoints.length > 0 && this.duration > 0) {
+            const kiaiOrange = 0xfb923c;
+            const kiaiOrangeBright = 0xfdba74;
+            for (let i = 0; i < this.timingPoints.length; i++) {
+                const tp = this.timingPoints[i];
+                if (!tp.kiai) {
+                    continue;
+                }
+                const startSec = Math.max(0, Math.min(this.duration, tp.pos1000 / 1000));
+                const nextTp = this.timingPoints[i + 1];
+                const endSec = nextTp
+                    ? Math.max(startSec, Math.min(this.duration, nextTp.pos1000 / 1000))
+                    : this.duration;
+                if (endSec <= startSec) {
+                    continue;
+                }
+                const x0 = marginX + (startSec / this.duration) * trackW;
+                const spanW = Math.max(2, ((endSec - startSec) / this.duration) * trackW);
+                // Warm orange outer glow along the Kiai interval
+                this.barGraphics.roundRect(x0, trackY - 5, spanW, 10, 4).fill({
+                    color: kiaiOrange,
+                    alpha: 0.28
+                });
+                // Crisp Kiai orange span bar
+                this.barGraphics.roundRect(x0, trackY - 2.5, spanW, 5, 2).fill({
+                    color: kiaiOrange,
+                    alpha: 0.85
+                });
+                // Vertical start marker (clearly separates even consecutive Kiai timing points)
+                this.barGraphics.rect(x0, trackY - 6, 2, 12).fill({
+                    color: kiaiOrangeBright,
+                    alpha: 0.95
+                });
+            }
         }
         // Playhead orb
         const headX = marginX + fillW;

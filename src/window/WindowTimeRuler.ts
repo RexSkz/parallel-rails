@@ -6,7 +6,7 @@ import { Container, Graphics, Text } from 'pixi.js';
 import G from '../Global';
 import { setPosition } from '../Functions';
 import { CYBER_THEME } from '../Theme';
-import type { TimelineTick } from '../types';
+import type { HitObject, TimelineTick } from '../types';
 import WindowBase from './WindowBase';
 
 const {
@@ -23,6 +23,7 @@ export default class WindowTimeRuler extends WindowBase {
     shadow: Graphics;
     shadowBorder: Graphics;
     timeLinesInner: Container;
+    miniObjectsGraphics: Graphics;
 
     constructor() {
         super();
@@ -57,9 +58,110 @@ export default class WindowTimeRuler extends WindowBase {
         const timeLines = new Container();
         timeLines.label = 'SPRITE_TIME_LINES_CONTAINER';
         timeLines.addChild(this.timeLinesInner);
+        this.miniObjectsGraphics = new Graphics();
+        this.miniObjectsGraphics.label = 'MINI_HIT_OBJECTS';
+        timeLines.addChild(this.miniObjectsGraphics);
         timeLines.addChild(currentTimeLine);
         timeLines.y = TIME_RULER_LINE_TOP;
         this.stage.addChild(timeLines);
+    }
+
+    /**
+     * Renders miniature notes, sliders, and bonuses along the wide top ruler lane
+     * so the charter can see rhythmic structure across many measures at once.
+     */
+    renderMiniHitObjects(relativeTime: number, hitObjects: HitObject[]) {
+        const g = this.miniObjectsGraphics;
+        g.clear();
+        const w = window.innerWidth;
+        const laneY = -12;
+
+        // Subtle horizontal overview track rail
+        g.moveTo(0, laneY).lineTo(w, laneY);
+        g.stroke({ width: 1, color: 0xffffff, alpha: 0.14 });
+
+        if (!hitObjects.length || this.zoom <= 0) {
+            return;
+        }
+
+        const minVisibleTime = relativeTime - (JUDGEMENT_LINE_LEFT + 60) / this.zoom;
+        const maxVisibleTime = relativeTime + (w - JUDGEMENT_LINE_LEFT + 60) / this.zoom;
+
+        // Binary search to jump near the first potentially visible object (with generous lookback for long sliders)
+        const searchStartTime = minVisibleTime - 15000;
+        let lo = 0;
+        let hi = hitObjects.length;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (hitObjects[mid].pos1000 < searchStartTime) {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+
+        // Pass 1: Sliders (so taps & bonuses sit crisply above slider bodies)
+        for (let i = lo; i < hitObjects.length; i++) {
+            const obj = hitObjects[i];
+            if (obj.pos1000 > maxVisibleTime) {
+                break;
+            }
+            if (obj.type !== 1) {
+                continue;
+            }
+            const endTime = obj.pos1000 + (obj.last || 0);
+            if (endTime < minVisibleTime) {
+                continue;
+            }
+            const x0 = JUDGEMENT_LINE_LEFT + (obj.pos1000 - relativeTime) * this.zoom;
+            const x1 = JUDGEMENT_LINE_LEFT + (endTime - relativeTime) * this.zoom;
+            const color = obj.color === 1 ? CYBER_THEME.amber : CYBER_THEME.emerald;
+            const bodyW = Math.max(3, x1 - x0);
+
+            g.rect(x0, laneY - 3.5, bodyW, 7).fill({ color, alpha: 0.55 });
+            g.rect(x0, laneY - 1, bodyW, 2).fill({ color: 0xffffff, alpha: 0.55 });
+            g.circle(x0, laneY, 4.2).fill({ color, alpha: 0.96 });
+            g.circle(x0, laneY, 4.2).stroke({ width: 1, color: 0xffffff, alpha: 0.85 });
+            g.circle(x1, laneY, 3.2).fill({ color, alpha: 0.92 });
+            g.circle(x1, laneY, 3.2).stroke({ width: 1, color: 0xffffff, alpha: 0.7 });
+        }
+
+        // Pass 2: Tap notes & Bonus switches
+        for (let i = lo; i < hitObjects.length; i++) {
+            const obj = hitObjects[i];
+            if (obj.pos1000 > maxVisibleTime) {
+                break;
+            }
+            if (obj.type === 1) {
+                continue;
+            }
+            const endTime = obj.type === 2 ? obj.pos1000 + (obj.duration1000 || 0) : obj.pos1000;
+            if (endTime < minVisibleTime) {
+                continue;
+            }
+            const x = JUDGEMENT_LINE_LEFT + (obj.pos1000 - relativeTime) * this.zoom;
+
+            if (obj.type === 2) {
+                const xEnd = JUDGEMENT_LINE_LEFT + (endTime - relativeTime) * this.zoom;
+                const spanW = Math.max(2, xEnd - x);
+                // Switch duration ribbon
+                g.rect(x, laneY - 1.5, spanW, 3).fill({ color: CYBER_THEME.bonusGold, alpha: 0.45 });
+                // Gold diamond marker
+                g.poly([x, laneY - 6, x + 5.2, laneY, x, laneY + 6, x - 5.2, laneY])
+                    .fill({ color: CYBER_THEME.bonusGold, alpha: 0.96 });
+                g.poly([x, laneY - 6, x + 5.2, laneY, x, laneY + 6, x - 5.2, laneY])
+                    .stroke({ width: 1, color: 0xffffff, alpha: 0.9 });
+                // Tiny directional pip indicating rail shift up (<0) or down (>0)
+                if (obj.delta) {
+                    const dirY = obj.delta < 0 ? laneY - 9 : laneY + 9;
+                    g.circle(x, dirY, 1.5).fill({ color: CYBER_THEME.bonusGold, alpha: 0.9 });
+                }
+            } else {
+                const color = obj.color === 1 ? CYBER_THEME.amber : CYBER_THEME.emerald;
+                g.circle(x, laneY, 4.2).fill({ color, alpha: 0.96 });
+                g.circle(x, laneY, 4.2).stroke({ width: 1, color: 0xffffff, alpha: 0.85 });
+            }
+        }
     }
 
     paintTpLeftTo(relativeTime: number) {
