@@ -72,6 +72,7 @@ export default class SceneEditor extends SceneBase {
     rightScrubLastStepAt: number;
     sliderAdjustStartedAt: number;
     sliderAdjustLastStepAt: number;
+    lastPlaybackAudioTime1000: number | null;
 
     constructor(musicId: number) {
         super();
@@ -107,6 +108,7 @@ export default class SceneEditor extends SceneBase {
         this.rightScrubLastStepAt = 0;
         this.sliderAdjustStartedAt = 0;
         this.sliderAdjustLastStepAt = 0;
+        this.lastPlaybackAudioTime1000 = null;
         this.unsubscribeBrightness = null;
         this.resourceToLoad = {
             audio: [
@@ -268,6 +270,7 @@ export default class SceneEditor extends SceneBase {
         this.kiaiVfx.update(this.data.currentTime * 1000, this.data.timingPoints, activeRailY);
         const kiaiState = this.kiaiVfx.getState();
         this.updateTimingWindow(kiaiState.isKiai);
+        this.updatePlaybackHitSounds();
         this.hitObjectWindow.update(this.data.currentTime, kiaiState);
         this.keyStateWindow.update();
         this.cloudBar?.syncStatus();
@@ -353,6 +356,54 @@ export default class SceneEditor extends SceneBase {
         }
         this.data.playFromTime = time;
         this.data.currentTime = time;
+        this.lastPlaybackAudioTime1000 = null;
+    }
+
+    private updatePlaybackHitSounds() {
+        if (!this.audio?.playing) {
+            this.lastPlaybackAudioTime1000 = null;
+            return;
+        }
+        const now1000 = this.data.currentTime * 1000;
+        const prev1000 = this.lastPlaybackAudioTime1000;
+        this.lastPlaybackAudioTime1000 = now1000;
+
+        if (prev1000 === null) {
+            // If playback starts directly on top of a hit object, trigger its sound once
+            for (const obj of this.data.hitObjects) {
+                if (Math.abs(obj.pos1000 - now1000) <= 20) {
+                    this.playEditorHitObjectSound(obj);
+                }
+            }
+            return;
+        }
+
+        const delta1000 = now1000 - prev1000;
+        if (delta1000 <= 0 || delta1000 > 250) {
+            return;
+        }
+
+        for (const obj of this.data.hitObjects) {
+            if (obj.pos1000 > prev1000 && obj.pos1000 <= now1000) {
+                this.playEditorHitObjectSound(obj);
+            }
+            if (obj.type === 1 && (obj.last || 0) > 0) {
+                const tail1000 = obj.pos1000 + (obj.last || 0);
+                if (tail1000 > prev1000 && tail1000 <= now1000) {
+                    G.audio.playHitSound('sliderRelease');
+                }
+            }
+        }
+    }
+
+    private playEditorHitObjectSound(obj: BeatmapData['hitObjects'][number]) {
+        if (obj.type === 2) {
+            G.audio.playHitSound('bonus');
+        } else if (obj.type === 1) {
+            G.audio.playHitSound('slider');
+        } else {
+            G.audio.playHitSound(obj.color === 1 ? 'orange' : 'green');
+        }
     }
 
     debugSnapshot(): SceneDebugSnapshot {

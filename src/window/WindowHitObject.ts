@@ -446,13 +446,14 @@ export default class WindowHitObject extends WindowBase {
             const isClippedAtJudgement = (isHeldInPlay || isFlowingInEdit) && !sprite.hitDone;
 
             if (this.isEditMode && tailX < JUDGEMENT_LINE_LEFT) {
-                // Editor ghost: only expand & fade AFTER the slider tail passes the judgement line
+                // Editor ghost: expand swiftly into a large, fast-fading outer halo so dense bursts stay crystal-clear
                 this.refreshSliderGeometry(sprite, obj, time1000, true, 0);
                 const t = calculateEditorGhostProgress(sprite.bpm1000, tailX);
                 if (t <= 1) {
-                    const scale = G.animation.EASE_OUT_QUAD(this.circleDefaultScale, 3 * this.circleDefaultScale, t);
+                    const eased = 1 - Math.pow(1 - t, 3);
+                    const scale = this.circleDefaultScale * (1 + 3.8 * eased);
                     sprite.scale.set(scale, scale);
-                    sprite.alpha = 1 - t;
+                    sprite.alpha = 0.85 * Math.pow(1 - t, 2.2);
                     sprite.x = JUDGEMENT_LINE_LEFT;
                     sprite.y = railY;
                     sprite.visible = true;
@@ -484,9 +485,10 @@ export default class WindowHitObject extends WindowBase {
             if (shouldShowEditorGhost(positionX) && this.isEditMode) {
                 const t = calculateEditorGhostProgress(sprite.bpm1000, positionX);
                 if (t <= 1) {
-                    const scale = G.animation.EASE_OUT_QUAD(this.circleDefaultScale, 3 * this.circleDefaultScale, t);
+                    const eased = 1 - Math.pow(1 - t, 3);
+                    const scale = this.circleDefaultScale * (1 + 3.8 * eased);
                     sprite.scale.set(scale, scale);
-                    sprite.alpha = 1 - t;
+                    sprite.alpha = 0.85 * Math.pow(1 - t, 2.2);
                     sprite.x = JUDGEMENT_LINE_LEFT;
                     sprite.y = railY;
                     sprite.visible = true;

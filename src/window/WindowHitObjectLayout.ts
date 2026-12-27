@@ -26,7 +26,8 @@ export function shouldShowEditorGhost(positionX: number): boolean {
 }
 
 export function calculateEditorGhostProgress(bpm1000: number, positionX: number): number {
-    return (JUDGEMENT_LINE_LEFT - positionX) / Math.max(1, bpm1000 || 0) * 1e3;
+    // 2.3x faster (~158ms total) so dense note bursts never stack muddily over the judgement ring
+    return (JUDGEMENT_LINE_LEFT - positionX) / Math.max(1, bpm1000 || 0) * 2.3e3;
 }
 
 /**
