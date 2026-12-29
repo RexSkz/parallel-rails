@@ -30,6 +30,7 @@ export type SceneEditorCommandTarget = {
     sliderAdjustStartedAt: number;
     sliderAdjustLastStepAt: number;
     setPlayFrom: (time: number) => void;
+    togglePlayback: () => void;
     updateFromCachedData: () => void;
     saveToCloud: () => void;
 };

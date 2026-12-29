@@ -791,14 +791,22 @@ export default class SceneGaming extends SceneBase {
         const gameplayInputEnabled = this.hitObjectWindow.canAcceptGameplayInput(time * 1000) || imminentNote;
         const isIncomingSlider = hitObject?.type === 1 && Math.abs(time * 1000 - hitObject.pos1000) <= 240;
 
+        const hitObjectSoundEnabled = G.settings.shouldPlayHitObjectSound();
+
         if (gameplayInputEnabled && hitInput.greenPressed) {
-            G.audio.playHitSound(isIncomingSlider && hitObject?.color === 1 ? 'slider' : 'orange');
+            if (hitObjectSoundEnabled) {
+                G.audio.playHitSound(isIncomingSlider && hitObject?.color === 1 ? 'slider' : 'orange');
+            }
             this.hitObjectWindow.pulseJudgementRing(CYBER_THEME.amber);
         } else if (gameplayInputEnabled && hitInput.orangePressed) {
-            G.audio.playHitSound(isIncomingSlider && hitObject?.color === 0 ? 'slider' : 'green');
+            if (hitObjectSoundEnabled) {
+                G.audio.playHitSound(isIncomingSlider && hitObject?.color === 0 ? 'slider' : 'green');
+            }
             this.hitObjectWindow.pulseJudgementRing(CYBER_THEME.emerald);
         } else if (gameplayInputEnabled && hitInput.bonusPressed) {
-            G.audio.playHitSound('bonus');
+            if (hitObjectSoundEnabled) {
+                G.audio.playHitSound('bonus');
+            }
             this.hitObjectWindow.pulseJudgementRing(CYBER_THEME.bonusGold);
         }
 
@@ -821,7 +829,7 @@ export default class SceneGaming extends SceneBase {
                 ? judgeSliderTail(activeSliderObject, time, effectiveInput)
                 : null;
             if (sliderTailResult) {
-                if (sliderTailResult.judgement > 0) {
+                if (sliderTailResult.judgement > 0 && hitObjectSoundEnabled) {
                     G.audio.playHitSound('sliderRelease');
                 }
                 this.hitObjectWindow.objectHit(this.activeSliderIndex, sliderTailResult.judgement);
@@ -993,6 +1001,7 @@ export default class SceneGaming extends SceneBase {
                 currentTime: Number(this.data.currentTime.toFixed(3)),
                 duration: Number(this.data.duration.toFixed(3)),
                 audioOffsetMs: G.settings.getAudioOffsetMs(),
+                hitObjectSoundsEnabled: G.settings.shouldPlayHitObjectSound(),
                 audioPlaying: Boolean(this.audio?.playing),
                 countDownTime: this.countDownTime === null ? null : Number(this.countDownTime.toFixed(3))
             },

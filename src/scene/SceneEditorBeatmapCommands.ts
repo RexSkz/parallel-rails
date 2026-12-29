@@ -24,6 +24,9 @@ function getCurrentSlider(scene: SceneEditorCommandTarget) {
 }
 
 function playInsertSe(type: number, color?: number) {
+    if (!G.settings.shouldPlayHitObjectSound()) {
+        return;
+    }
     if (type === 2) {
         G.audio.playHitSound('bonus');
         return;
@@ -173,7 +176,7 @@ export function handleSceneEditorBeatmapCommands(scene: SceneEditorCommandTarget
         return false;
     }
     if (G.input.isPressed(G.input.D) || G.input.isPressed(G.input.K)) {
-        G.audio.playHitSound('green');
+        playInsertSe(0, 0);
         const command = createInsertHitObjectCommand(
             scene,
             { type: 0, color: 0 },
@@ -183,7 +186,7 @@ export function handleSceneEditorBeatmapCommands(scene: SceneEditorCommandTarget
         return true;
     }
     if (G.input.isPressed(G.input.F) || G.input.isPressed(G.input.J)) {
-        G.audio.playHitSound('orange');
+        playInsertSe(0, 1);
         const command = createInsertHitObjectCommand(
             scene,
             { type: 0, color: 1 },

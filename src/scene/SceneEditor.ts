@@ -81,6 +81,8 @@ export default class SceneEditor extends SceneBase {
     sliderAdjustStartedAt: number;
     sliderAdjustLastStepAt: number;
     lastPlaybackAudioTime1000: number | null;
+    private playbackPreRoll: { startPerfMs: number; startLogicalTime: number; startAudioAtLogical: number } | null;
+    private playbackTail: { startPerfMs: number; startLogicalTime: number } | null;
 
     constructor(musicId: number) {
         super();
@@ -117,6 +119,8 @@ export default class SceneEditor extends SceneBase {
         this.sliderAdjustStartedAt = 0;
         this.sliderAdjustLastStepAt = 0;
         this.lastPlaybackAudioTime1000 = null;
+        this.playbackPreRoll = null;
+        this.playbackTail = null;
         this.unsubscribeBrightness = null;
         this.resourceToLoad = {
             audio: [
@@ -251,10 +255,12 @@ export default class SceneEditor extends SceneBase {
 
     update() {
         if (this.data.currentTime >= this.data.duration) {
-            this.audio.pause();
+            if (this.isPlaybackActive()) {
+                this.pausePlayback();
+            }
             this.data.currentTime = this.data.duration;
         }
-        if (this.audio.playing && this.pos && this.data.currentTime * 1000 >= this.pos.endTime) {
+        if (this.isPlaybackActive() && this.pos && this.data.currentTime * 1000 >= this.pos.endTime) {
             this.pos = G.tick.nextCursor(this.pos, Boolean(G.input.isRepeated(G.input.CTRL)));
             if (this.tpWindow.style.opacity === '1') {
                 const index = this.pos.mod;
@@ -264,7 +270,7 @@ export default class SceneEditor extends SceneBase {
                 }
             }
         }
-        if (this.audio.playing) {
+        if (this.isPlaybackActive()) {
             this.timeRulerWindow.paintTpRightTo(this.data.currentTime * 1000);
         }
         if (!this.pos) {
@@ -296,6 +302,8 @@ export default class SceneEditor extends SceneBase {
     }
 
     onTerminate() {
+        this.playbackPreRoll = null;
+        this.playbackTail = null;
         this.unsubscribeBrightness?.();
         this.unsubscribeBrightness = null;
         this.cloudBar?.destroy();
@@ -341,9 +349,105 @@ export default class SceneEditor extends SceneBase {
         runSceneEditorCommands(this);
     }
 
-    updateTimingWindow(isKiai = false) {
+    private getAudioOffsetSec(): number {
+        return G.settings.getAudioOffsetMs() / 1000;
+    }
+
+    isPlaybackActive(): boolean {
+        return Boolean(this.audio?.playing) || this.playbackPreRoll !== null || this.playbackTail !== null;
+    }
+
+    private advancePlaybackLogicalTime(): number {
+        const offsetSec = this.getAudioOffsetSec();
+        if (this.playbackPreRoll) {
+            const elapsedSec = (performance.now() - this.playbackPreRoll.startPerfMs) / 1000;
+            const logicalTime = this.playbackPreRoll.startLogicalTime + elapsedSec;
+            if (logicalTime >= this.playbackPreRoll.startAudioAtLogical) {
+                const overshoot = Math.max(0, logicalTime - this.playbackPreRoll.startAudioAtLogical);
+                this.playbackPreRoll = null;
+                if (overshoot < this.data.duration) {
+                    this.audio.playFrom(overshoot);
+                    this.audio.fadeIn(0);
+                }
+                return Math.min(this.data.duration, Math.max(0, logicalTime));
+            }
+            return Math.min(this.data.duration, Math.max(0, logicalTime));
+        }
+        if (this.playbackTail) {
+            const elapsedSec = (performance.now() - this.playbackTail.startPerfMs) / 1000;
+            return Math.min(this.data.duration, Math.max(0, this.playbackTail.startLogicalTime + elapsedSec));
+        }
         if (this.audio?.playing) {
-            this.data.currentTime = G.audio.getCurrentPlayTime(this.audio);
+            const rawTime = G.audio.getCurrentPlayTime(this.audio);
+            return Math.min(this.data.duration, Math.max(0, rawTime - offsetSec));
+        }
+        return this.data.currentTime;
+    }
+
+    startPlayback(logicalTime: number) {
+        if (!this.audio) {
+            return;
+        }
+        const clampedLogical = Math.min(this.data.duration, Math.max(0, logicalTime));
+        if (clampedLogical >= this.data.duration) {
+            this.pausePlayback();
+            this.data.currentTime = this.data.duration;
+            this.data.playFromTime = this.data.duration;
+            return;
+        }
+        if (this.audio.playing) {
+            this.audio.pause();
+        }
+        this.playbackPreRoll = null;
+        this.playbackTail = null;
+
+        const offsetSec = this.getAudioOffsetSec();
+        const audioStart = clampedLogical + offsetSec;
+        if (audioStart < 0) {
+            this.playbackPreRoll = {
+                startPerfMs: performance.now(),
+                startLogicalTime: clampedLogical,
+                startAudioAtLogical: -offsetSec
+            };
+        } else if (audioStart >= this.data.duration) {
+            this.playbackTail = {
+                startPerfMs: performance.now(),
+                startLogicalTime: clampedLogical
+            };
+        } else {
+            this.audio.playFrom(audioStart);
+            this.audio.fadeIn(0);
+        }
+        this.data.currentTime = clampedLogical;
+        this.data.playFromTime = -1;
+        this.lastPlaybackAudioTime1000 = null;
+    }
+
+    pausePlayback() {
+        if (this.isPlaybackActive()) {
+            this.data.currentTime = this.advancePlaybackLogicalTime();
+        }
+        if (this.audio?.playing) {
+            this.audio.pause();
+        }
+        this.playbackPreRoll = null;
+        this.playbackTail = null;
+        this.data.playFromTime = Math.min(this.data.duration, Math.max(0, this.data.currentTime));
+        this.lastPlaybackAudioTime1000 = null;
+    }
+
+    togglePlayback() {
+        if (this.isPlaybackActive()) {
+            this.pausePlayback();
+        } else if (this.data.currentTime < this.data.duration) {
+            const startAt = this.data.playFromTime >= 0 ? this.data.playFromTime : this.data.currentTime;
+            this.startPlayback(startAt);
+        }
+    }
+
+    updateTimingWindow(isKiai = false) {
+        if (this.isPlaybackActive()) {
+            this.data.currentTime = this.advancePlaybackLogicalTime();
         }
         this.timingWindow.update(this.data.currentTime, isKiai);
     }
@@ -354,11 +458,16 @@ export default class SceneEditor extends SceneBase {
             return;
         }
         if (this.data.playFromTime >= 0) {
-            const wasPlaying = Boolean(this.audio?.playing);
-            this.audio.pause();
-            if (wasPlaying && this.data.currentTime < this.data.duration) {
-                this.audio.playFrom(this.data.playFromTime);
-                this.data.playFromTime = -1;
+            const wasPlaying = this.isPlaybackActive();
+            const targetTime = this.data.playFromTime;
+            if (wasPlaying) {
+                if (targetTime < this.data.duration) {
+                    this.startPlayback(targetTime);
+                } else {
+                    this.pausePlayback();
+                    this.data.currentTime = this.data.duration;
+                    this.data.playFromTime = this.data.duration;
+                }
             }
         }
     }
@@ -375,13 +484,17 @@ export default class SceneEditor extends SceneBase {
     }
 
     private updatePlaybackHitSounds() {
-        if (!this.audio?.playing) {
+        if (!this.isPlaybackActive()) {
             this.lastPlaybackAudioTime1000 = null;
             return;
         }
         const now1000 = this.data.currentTime * 1000;
         const prev1000 = this.lastPlaybackAudioTime1000;
         this.lastPlaybackAudioTime1000 = now1000;
+
+        if (!G.settings.shouldPlayHitObjectSound()) {
+            return;
+        }
 
         if (prev1000 === null) {
             // If playback starts directly on top of a hit object, trigger its sound once
@@ -412,6 +525,9 @@ export default class SceneEditor extends SceneBase {
     }
 
     private playEditorHitObjectSound(obj: BeatmapData['hitObjects'][number]) {
+        if (!G.settings.shouldPlayHitObjectSound()) {
+            return;
+        }
         if (obj.type === 2) {
             G.audio.playHitSound('bonus');
         } else if (obj.type === 1) {
@@ -444,7 +560,10 @@ export default class SceneEditor extends SceneBase {
                 currentTime: Number(this.data.currentTime.toFixed(3)),
                 duration: Number(this.data.duration.toFixed(3)),
                 playFromTime: Number(this.data.playFromTime.toFixed(3)),
-                audioPlaying: Boolean(this.audio?.playing)
+                audioOffsetMs: G.settings.getAudioOffsetMs(),
+                hitObjectSoundsEnabled: G.settings.shouldPlayHitObjectSound(),
+                audioPlaying: this.isPlaybackActive(),
+                rawAudioTime: this.audio?.playing ? Number(G.audio.getCurrentPlayTime(this.audio).toFixed(3)) : null
             },
             cursor: this.pos ? {
                 timingPointIndex: this.pos.timingPointIndex,
@@ -469,7 +588,7 @@ export default class SceneEditor extends SceneBase {
             `time=${this.data.currentTime.toFixed(3)} / ${this.data.duration.toFixed(3)}`,
             `hitObjects=${this.data.hitObjects.length}, timingPoints=${this.data.timingPoints.length}`,
             `cursor=tp${this.pos?.timingPointIndex ?? '-'} tick${this.pos?.tickIndex ?? '-'}`,
-            `audioPlaying=${Boolean(this.audio?.playing)}, uncached=${this.uncached}`
+            `audioPlaying=${this.isPlaybackActive()}, offset=${G.settings.getAudioOffsetMs()}ms, uncached=${this.uncached}`
         ];
     }
 }

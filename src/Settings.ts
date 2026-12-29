@@ -20,6 +20,7 @@ export type AudioOffsetState = {
 
 export const MIN_AUDIO_OFFSET_MS = -500;
 export const MAX_AUDIO_OFFSET_MS = 500;
+export const HIT_OBJECT_SOUND_MAX_OFFSET_MS = 30;
 const DEFAULT_AUDIO_OFFSET_STATE: AudioOffsetState = {
     activePreset: 'wired',
     presets: {
@@ -349,6 +350,10 @@ export default class Settings {
 
     getAudioOffsetMs(): number {
         return this.audioOffsetState.presets[this.audioOffsetState.activePreset];
+    }
+
+    shouldPlayHitObjectSound(): boolean {
+        return Math.abs(this.getAudioOffsetMs()) <= HIT_OBJECT_SOUND_MAX_OFFSET_MS;
     }
 
     getAudioOffsetState(): AudioOffsetState {

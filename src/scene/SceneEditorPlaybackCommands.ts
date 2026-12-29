@@ -110,17 +110,7 @@ export function handleSceneEditorPlaybackCommands(scene: SceneEditorCommandTarge
     );
     const altHeld = Boolean(G.input.isRepeated(G.input.ALT));
     if (G.input.isPressed(G.input.SPACE) && !G.input.isRepeated(G.input.CTRL)) {
-        if (scene.audio.playing) {
-            scene.audio.pause();
-        } else if (scene.data.currentTime < scene.data.duration) {
-            if (scene.data.playFromTime >= 0) {
-                scene.audio.playFrom(scene.data.playFromTime);
-                scene.data.playFromTime = -1;
-            } else {
-                scene.audio.play();
-            }
-            scene.audio.fadeIn(0);
-        }
+        scene.togglePlayback();
         return true;
     }
     if (!noteHeld && !altHeld && tryContinuousScrub(scene, -1, 'left')) {
