@@ -15,6 +15,7 @@ export type TimingPoint = {
     bpm1000: number;
     pos1000: number;
     metronome: number;
+    velocityMultiplier?: number;
     kiai?: boolean;
     inferred?: boolean;
 };
@@ -88,6 +89,7 @@ export type TimingPointDraft = {
     bpm1000: number;
     pos1000: number;
     metronome: number;
+    velocityMultiplier: number;
     kiai: boolean;
 };
 
@@ -152,6 +154,7 @@ export type AnimatableSprite = Container & {
 export type HitObjectSprite = Container & {
     label: string;
     bpm1000: number;
+    velocityMultiplier: number;
     hitDone: boolean;
     transformScale?: number;
     railIndex: number;

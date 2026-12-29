@@ -1,9 +1,34 @@
 import type { BeatmapData, HitObject, TimingPoint } from '../types';
 
+export const DEFAULT_VELOCITY_MULTIPLIER = 1;
+export const MIN_VELOCITY_MULTIPLIER = 0.1;
+export const MAX_VELOCITY_MULTIPLIER = 10;
+
+export function sanitizeVelocityMultiplier(value: unknown): number {
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric) || numeric <= 0) {
+        return DEFAULT_VELOCITY_MULTIPLIER;
+    }
+    const clamped = Math.min(MAX_VELOCITY_MULTIPLIER, Math.max(MIN_VELOCITY_MULTIPLIER, numeric));
+    return Math.round(clamped * 100) / 100;
+}
+
+export function formatVelocityMultiplierValue(value: unknown): string {
+    const normalized = sanitizeVelocityMultiplier(value);
+    return Math.round(normalized * 100) % 10 !== 0
+        ? normalized.toFixed(2)
+        : normalized.toFixed(1);
+}
+
+export function formatVelocityMultiplierLabel(value: unknown): string {
+    return `${formatVelocityMultiplierValue(value)}x`;
+}
+
 const DEFAULT_TIMING_POINT: TimingPoint = {
     bpm1000: 120000,
     pos1000: 0,
     metronome: 4,
+    velocityMultiplier: DEFAULT_VELOCITY_MULTIPLIER,
     kiai: false
 };
 
@@ -11,10 +36,12 @@ function sanitizeTimingPoint(input: Partial<TimingPoint> | null | undefined): Ti
     const bpm1000 = Math.max(1, Math.round(Number(input?.bpm1000) || DEFAULT_TIMING_POINT.bpm1000));
     const pos1000 = Math.round(Number(input?.pos1000) || 0);
     const metronome = Math.min(4, Math.max(2, Math.round(Number(input?.metronome) || DEFAULT_TIMING_POINT.metronome)));
+    const velocityMultiplier = sanitizeVelocityMultiplier(input?.velocityMultiplier);
     return {
         bpm1000,
         pos1000,
         metronome,
+        velocityMultiplier,
         kiai: Boolean(input?.kiai),
         inferred: Boolean(input?.inferred)
     };

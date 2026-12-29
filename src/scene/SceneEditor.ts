@@ -9,7 +9,11 @@ import { CYBER_THEME } from '../Theme';
 import { loadBeatmap } from '../BeatmapApi';
 import EditorCloudBar from '../EditorCloudBar';
 import { appendTimingPointEditingWindow, formatTime } from '../Functions';
-import { sanitizeBeatmapData } from '../gameplay/BeatmapSanitizer';
+import {
+    formatVelocityMultiplierLabel,
+    sanitizeBeatmapData,
+    sanitizeVelocityMultiplier
+} from '../gameplay/BeatmapSanitizer';
 import WindowHelp from '../window/WindowHelp';
 import WindowHitObject from '../window/WindowHitObject';
 import WindowKeyState from '../window/WindowKeyState';
@@ -21,17 +25,20 @@ import SceneMusicSelect from './SceneMusicSelect';
 import type { BeatmapData, MusicMeta, SceneDebugSnapshot, SoundHandle, TickCursor, TimingEditorWindow, TimingPoint } from '../types';
 import SceneEditorCommandHistory from './SceneEditorCommandHistory';
 import { runSceneEditorCommands } from './SceneEditorCommands';
+import { syncTimingPointDetailForm } from './SceneEditorUiCommands';
 
 function formatTimingPointRows(timingPoints: TimingPoint[], selectedIndex = 0) {
     return timingPoints.map((item, index) => {
         const kiai = item.kiai ? 'Yes' : '';
         const selectedAttr = index === selectedIndex ? ' class="selected" aria-selected="true"' : '';
         const posDisplay = item.inferred ? 'Start' : formatTime(Math.max(0, item.pos1000) / 1000);
+        const velocityDisplay = formatVelocityMultiplierLabel(item.velocityMultiplier);
         return [
             `<tr${selectedAttr}>`,
             `<td><button id="timing-point-remove" ${item.inferred ? 'disabled' : ''}>${item.inferred ? 'Inferred' : 'Remove'}</button></td>`,
             `<td>${posDisplay}</td>`,
             `<td>${item.bpm1000 / 1000}</td>`,
+            `<td>${velocityDisplay}</td>`,
             `<td>${item.metronome}/4</td>`,
             `<td>${kiai}</td>`,
             '</tr>'
@@ -323,26 +330,11 @@ export default class SceneEditor extends SceneBase {
         if (!selectedTimingPoint) {
             return;
         }
-        (this.tpWindow.querySelector('#bpm') as HTMLInputElement).value = String(selectedTimingPoint.bpm1000);
-        (this.tpWindow.querySelector('#pos') as HTMLInputElement).value = String(selectedTimingPoint.pos1000);
-        const posFormatted = this.tpWindow.querySelector('#pos-formatted') as HTMLSpanElement | null;
-        if (posFormatted) {
-            posFormatted.textContent = selectedTimingPoint.inferred
-                ? 'Start'
-                : formatTime(Math.max(0, selectedTimingPoint.pos1000) / 1000);
-        }
-        (this.tpWindow.querySelector('#metronome') as HTMLInputElement).value = String(selectedTimingPoint.metronome);
-        (this.tpWindow.querySelector('#kiai-time') as HTMLInputElement).checked = Boolean(selectedTimingPoint.kiai);
-        const readOnly = Boolean(selectedTimingPoint.inferred);
-        (this.tpWindow.querySelector('#bpm') as HTMLInputElement).disabled = readOnly;
-        (this.tpWindow.querySelector('#pos') as HTMLInputElement).disabled = readOnly;
-        (this.tpWindow.querySelector('#metronome') as HTMLInputElement).disabled = readOnly;
-        (this.tpWindow.querySelector('#kiai-time') as HTMLInputElement).disabled = readOnly;
-        (this.tpWindow.querySelector('#timing-point-apply') as HTMLButtonElement).disabled = readOnly;
         (this.tpWindow.querySelector('tbody') as HTMLTableSectionElement).innerHTML = formatTimingPointRows(
             this.data.timingPoints,
             this.tpWindow.selectedTimingPointIndex
         );
+        syncTimingPointDetailForm(this, this.tpWindow.selectedTimingPointIndex);
     }
 
     updateInputs() {
@@ -444,6 +436,7 @@ export default class SceneEditor extends SceneBase {
                     pos1000: item.pos1000,
                     bpm1000: item.bpm1000,
                     metronome: item.metronome,
+                    velocityMultiplier: sanitizeVelocityMultiplier(item.velocityMultiplier),
                     kiai: Boolean(item.kiai)
                 }))
             },

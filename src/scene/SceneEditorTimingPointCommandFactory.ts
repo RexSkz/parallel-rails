@@ -1,4 +1,5 @@
 import type { EditorCommand, TimingPoint, TimingPointDraft } from '../types';
+import { sanitizeVelocityMultiplier } from '../gameplay/BeatmapSanitizer';
 import type { SceneEditorCommandTarget } from './SceneEditorCommands';
 import { findTimingPointIndex } from '../window/WindowHitObjectLayout';
 
@@ -15,6 +16,9 @@ export function createAddTimingPointCommand(scene: SceneEditorCommandTarget): Ed
         bpm1000: Math.round(activeTp?.bpm1000 || scene.data.timingPoints[0]?.bpm1000 || 120000),
         pos1000,
         metronome: activeTp?.metronome || scene.data.timingPoints[0]?.metronome || 4,
+        velocityMultiplier: sanitizeVelocityMultiplier(
+            activeTp?.velocityMultiplier ?? scene.data.timingPoints[0]?.velocityMultiplier
+        ),
         kiai: false
     };
     return {
@@ -24,7 +28,8 @@ export function createAddTimingPointCommand(scene: SceneEditorCommandTarget): Ed
             payload: {
                 pos1000: newTimingPoint.pos1000,
                 bpm1000: newTimingPoint.bpm1000,
-                metronome: newTimingPoint.metronome
+                metronome: newTimingPoint.metronome,
+                velocityMultiplier: newTimingPoint.velocityMultiplier
             }
         },
         description: 'Add timing point',
@@ -34,7 +39,8 @@ export function createAddTimingPointCommand(scene: SceneEditorCommandTarget): Ed
             syncTimingPointEditor(scene);
             window.Debug?.log('editor-command', 'Add timing point', {
                 pos1000: newTimingPoint.pos1000,
-                bpm1000: newTimingPoint.bpm1000
+                bpm1000: newTimingPoint.bpm1000,
+                velocityMultiplier: newTimingPoint.velocityMultiplier
             });
             return {
                 changed: true,
@@ -46,6 +52,7 @@ export function createAddTimingPointCommand(scene: SceneEditorCommandTarget): Ed
                 item.pos1000 === newTimingPoint.pos1000
                 && item.bpm1000 === newTimingPoint.bpm1000
                 && item.metronome === newTimingPoint.metronome
+                && sanitizeVelocityMultiplier(item.velocityMultiplier) === sanitizeVelocityMultiplier(newTimingPoint.velocityMultiplier)
                 && Boolean(item.kiai) === Boolean(newTimingPoint.kiai)
             ));
             if (index < 0 || scene.data.timingPoints.length <= 1) {
@@ -78,7 +85,8 @@ export function createRemoveTimingPointCommand(scene: SceneEditorCommandTarget, 
                 index,
                 pos1000: removedPoint.pos1000,
                 bpm1000: removedPoint.bpm1000,
-                metronome: removedPoint.metronome
+                metronome: removedPoint.metronome,
+                velocityMultiplier: sanitizeVelocityMultiplier(removedPoint.velocityMultiplier)
             } : { index }
         },
         description: 'Remove timing point',
@@ -132,6 +140,7 @@ export function createUpdateTimingPointCommand(scene: SceneEditorCommandTarget, 
         bpm1000: draft.bpm1000,
         pos1000: draft.pos1000,
         metronome: draft.metronome,
+        velocityMultiplier: sanitizeVelocityMultiplier(draft.velocityMultiplier),
         kiai: draft.kiai
     } : null;
     return {
@@ -143,6 +152,7 @@ export function createUpdateTimingPointCommand(scene: SceneEditorCommandTarget, 
                 bpm1000: nextPoint.bpm1000,
                 pos1000: nextPoint.pos1000,
                 metronome: nextPoint.metronome,
+                velocityMultiplier: sanitizeVelocityMultiplier(nextPoint.velocityMultiplier),
                 kiai: Boolean(nextPoint.kiai)
             } : { index: draft.index }
         },
@@ -158,6 +168,7 @@ export function createUpdateTimingPointCommand(scene: SceneEditorCommandTarget, 
                 previousPoint.bpm1000 === nextPoint.bpm1000
                 && previousPoint.pos1000 === nextPoint.pos1000
                 && previousPoint.metronome === nextPoint.metronome
+                && sanitizeVelocityMultiplier(previousPoint.velocityMultiplier) === sanitizeVelocityMultiplier(nextPoint.velocityMultiplier)
                 && Boolean(previousPoint.kiai) === Boolean(nextPoint.kiai)
             ) {
                 return {
@@ -191,6 +202,7 @@ export function createUpdateTimingPointCommand(scene: SceneEditorCommandTarget, 
                 item.pos1000 === nextPoint.pos1000
                 && item.bpm1000 === nextPoint.bpm1000
                 && item.metronome === nextPoint.metronome
+                && sanitizeVelocityMultiplier(item.velocityMultiplier) === sanitizeVelocityMultiplier(nextPoint.velocityMultiplier)
                 && Boolean(item.kiai) === Boolean(nextPoint.kiai)
             ));
             if (revertIndex < 0) {

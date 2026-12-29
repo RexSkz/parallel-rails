@@ -1,33 +1,56 @@
 import G from '../Global';
+import { sanitizeVelocityMultiplier } from '../gameplay/BeatmapSanitizer';
 import type { TimingPoint } from '../types';
 
 const { HITOBJ_MARGIN_SIZE, JUDGEMENT_LINE_LEFT } = G.constant;
 
 export function findTimingPointIndex(timingPoints: TimingPoint[], time1000: number): number {
     let timingIndex = 0;
-    while (timingIndex < timingPoints.length - 1 && time1000 > timingPoints[timingIndex + 1].pos1000) {
+    while (timingIndex < timingPoints.length - 1 && time1000 >= timingPoints[timingIndex + 1].pos1000) {
         ++timingIndex;
     }
     return timingIndex;
 }
 
-export function findBpmAtTime(timingPoints: TimingPoint[], time1000: number): number {
-    const timingPoint = timingPoints[findTimingPointIndex(timingPoints, time1000)] || timingPoints[0];
-    return timingPoint?.bpm1000 || 0;
+export function findTimingPointAtTime(timingPoints: TimingPoint[], time1000: number): TimingPoint | undefined {
+    return timingPoints[findTimingPointIndex(timingPoints, time1000)] || timingPoints[0];
 }
 
-export function calculateHitObjectX(bpm1000: number, objectTime1000: number, currentTime1000: number): number {
+export function findBpmAtTime(timingPoints: TimingPoint[], time1000: number): number {
+    return findTimingPointAtTime(timingPoints, time1000)?.bpm1000 || 0;
+}
+
+export function getTimingPointVelocityMultiplier(timingPoint?: TimingPoint | null): number {
+    return sanitizeVelocityMultiplier(timingPoint?.velocityMultiplier);
+}
+
+export function findVelocityMultiplierAtTime(timingPoints: TimingPoint[], time1000: number): number {
+    return getTimingPointVelocityMultiplier(findTimingPointAtTime(timingPoints, time1000));
+}
+
+export function calculateHitObjectX(
+    bpm1000: number,
+    objectTime1000: number,
+    currentTime1000: number,
+    velocityMultiplier = 1
+): number {
     const safeBpm1000 = Math.max(1, bpm1000 || 0);
-    return safeBpm1000 * (objectTime1000 - currentTime1000) / 1e6 * HITOBJ_MARGIN_SIZE + JUDGEMENT_LINE_LEFT;
+    const safeVelocity = sanitizeVelocityMultiplier(velocityMultiplier);
+    return safeBpm1000 * safeVelocity * (objectTime1000 - currentTime1000) / 1e6 * HITOBJ_MARGIN_SIZE + JUDGEMENT_LINE_LEFT;
 }
 
 export function shouldShowEditorGhost(positionX: number): boolean {
     return positionX < JUDGEMENT_LINE_LEFT;
 }
 
-export function calculateEditorGhostProgress(bpm1000: number, positionX: number): number {
+export function calculateEditorGhostProgress(
+    bpm1000: number,
+    positionX: number,
+    velocityMultiplier = 1
+): number {
     // 2.3x faster (~158ms total) so dense note bursts never stack muddily over the judgement ring
-    return (JUDGEMENT_LINE_LEFT - positionX) / Math.max(1, bpm1000 || 0) * 2.3e3;
+    const effectiveBpm1000 = Math.max(0.1, Math.max(1, bpm1000 || 0) * sanitizeVelocityMultiplier(velocityMultiplier));
+    return (JUDGEMENT_LINE_LEFT - positionX) / effectiveBpm1000 * 2.3e3;
 }
 
 /**

@@ -14,7 +14,9 @@ import {
     calculateHitObjectX,
     easeOutRailSwitch,
     findBpmAtTime,
-    findTimingPointIndex,
+    findTimingPointAtTime,
+    findVelocityMultiplierAtTime,
+    getTimingPointVelocityMultiplier,
     shouldShowEditorGhost
 } from './WindowHitObjectLayout';
 import { animateHitObjectJudgement } from './WindowHitObjectAnimation';
@@ -146,11 +148,14 @@ export default class WindowHitObject extends WindowBase {
         this.hitObjectStage.label = 'SPRITE_HITOBJECTS';
         this.drawRailGuides();
         this.stage.addChild(this.hitObjectStage);
-        let timingIndex = 0;
         for (const objIndex in this.hitObjects) {
             const obj = this.hitObjects[objIndex];
-            timingIndex = findTimingPointIndex(this.timingPoints, obj.pos1000);
-            const hitObj = this.createRenderedHitObject(obj, this.timingPoints[timingIndex].bpm1000);
+            const timingPoint = findTimingPointAtTime(this.timingPoints, obj.pos1000);
+            const hitObj = this.createRenderedHitObject(
+                obj,
+                timingPoint?.bpm1000 || 0,
+                getTimingPointVelocityMultiplier(timingPoint)
+            );
             this.hitObjectSpriteList[objIndex] = hitObj;
             this.hitObjectStage.addChild(hitObj);
             this.hitObjectStage.setChildIndex(hitObj, 0);
@@ -441,12 +446,12 @@ export default class WindowHitObject extends WindowBase {
         }
         const renderedRailIndex = this.getRenderedRailIndex(time1000);
         const railY = this.getRailY(sprite.railIndex - renderedRailIndex, G.viewport.height);
-        const positionX = calculateHitObjectX(sprite.bpm1000, obj.pos1000, time1000);
+        const positionX = calculateHitObjectX(sprite.bpm1000, obj.pos1000, time1000, sprite.velocityMultiplier);
         sprite.railY = railY;
 
         if (obj.type === 1) {
             const tailTime1000 = obj.pos1000 + (obj.last || 0);
-            const tailX = calculateHitObjectX(sprite.bpm1000, tailTime1000, time1000);
+            const tailX = calculateHitObjectX(sprite.bpm1000, tailTime1000, time1000, sprite.velocityMultiplier);
             const isHeldInPlay = !this.isEditMode && this.activeHeldSliders.has(index);
             const isFlowingInEdit = this.isEditMode && positionX <= JUDGEMENT_LINE_LEFT && tailX >= JUDGEMENT_LINE_LEFT;
             const isClippedAtJudgement = (isHeldInPlay || isFlowingInEdit) && !sprite.hitDone;
@@ -454,7 +459,7 @@ export default class WindowHitObject extends WindowBase {
             if (this.isEditMode && tailX < JUDGEMENT_LINE_LEFT) {
                 // Editor ghost: expand swiftly into a large, fast-fading outer halo so dense bursts stay crystal-clear
                 this.refreshSliderGeometry(sprite, obj, time1000, true, 0);
-                const t = calculateEditorGhostProgress(sprite.bpm1000, tailX);
+                const t = calculateEditorGhostProgress(sprite.bpm1000, tailX, sprite.velocityMultiplier);
                 if (t <= 1) {
                     const eased = 1 - Math.pow(1 - t, 3);
                     const scale = this.circleDefaultScale * (1 + 3.8 * eased);
@@ -489,7 +494,7 @@ export default class WindowHitObject extends WindowBase {
             }
         } else {
             if (shouldShowEditorGhost(positionX) && this.isEditMode) {
-                const t = calculateEditorGhostProgress(sprite.bpm1000, positionX);
+                const t = calculateEditorGhostProgress(sprite.bpm1000, positionX, sprite.velocityMultiplier);
                 if (t <= 1) {
                     const eased = 1 - Math.pow(1 - t, 3);
                     const scale = this.circleDefaultScale * (1 + 3.8 * eased);
@@ -558,11 +563,19 @@ export default class WindowHitObject extends WindowBase {
         while (cursor.time > 0 && cursor.mod.divisor !== 0) {
             cursor = G.tick.prevCursor(cursor, true);
         }
+        const maxSteps = 600;
         const visibleTicks: Array<{ time: number; isMeasureStart: boolean }> = [];
         const backwardTicks: Array<{ time: number; isMeasureStart: boolean }> = [];
         let backwardCursor: TickCursor = cursor;
-        while (true) {
-            const x = calculateHitObjectX(findBpmAtTime(this.timingPoints, backwardCursor.time), backwardCursor.time, this.lastUpdated);
+        let backwardSteps = 0;
+        while (backwardSteps < maxSteps) {
+            backwardSteps += 1;
+            const x = calculateHitObjectX(
+                findBpmAtTime(this.timingPoints, backwardCursor.time),
+                backwardCursor.time,
+                this.lastUpdated,
+                findVelocityMultiplierAtTime(this.timingPoints, backwardCursor.time)
+            );
             if (x < 0) {
                 break;
             }
@@ -578,17 +591,39 @@ export default class WindowHitObject extends WindowBase {
         backwardTicks.reverse();
         visibleTicks.push(...backwardTicks);
 
+        let minFutureEffectiveBpm = Infinity;
+        for (const tp of this.timingPoints) {
+            const eff = Math.max(1, tp.bpm1000 || 0) * getTimingPointVelocityMultiplier(tp);
+            if (eff < minFutureEffectiveBpm) {
+                minFutureEffectiveBpm = eff;
+            }
+        }
+        if (!Number.isFinite(minFutureEffectiveBpm) || minFutureEffectiveBpm <= 0) {
+            minFutureEffectiveBpm = 1;
+        }
+
         let forwardCursor: TickCursor = cursor;
-        while (true) {
+        let forwardSteps = 0;
+        while (forwardSteps < maxSteps) {
+            forwardSteps += 1;
             forwardCursor = this.getNextPrimaryTick(forwardCursor);
             if (!Number.isFinite(forwardCursor.time)) {
                 break;
             }
-            const x = calculateHitObjectX(findBpmAtTime(this.timingPoints, forwardCursor.time), forwardCursor.time, this.lastUpdated);
-            if (x > G.viewport.width) {
-                break;
+            const x = calculateHitObjectX(
+                findBpmAtTime(this.timingPoints, forwardCursor.time),
+                forwardCursor.time,
+                this.lastUpdated,
+                findVelocityMultiplierAtTime(this.timingPoints, forwardCursor.time)
+            );
+            if (x <= G.viewport.width) {
+                visibleTicks.push({ time: forwardCursor.time, isMeasureStart: forwardCursor.mod.tick === 0 });
+            } else {
+                const minPossibleX = calculateHitObjectX(minFutureEffectiveBpm, forwardCursor.time, this.lastUpdated, 1);
+                if (minPossibleX > G.viewport.width) {
+                    break;
+                }
             }
-            visibleTicks.push({ time: forwardCursor.time, isMeasureStart: forwardCursor.mod.tick === 0 });
         }
         return visibleTicks;
     }
@@ -610,7 +645,12 @@ export default class WindowHitObject extends WindowBase {
     }
 
     createPrimaryBeatGuide(tickTime1000: number, isMeasureStart: boolean) {
-        const x = calculateHitObjectX(findBpmAtTime(this.timingPoints, tickTime1000), tickTime1000, this.lastUpdated);
+        const x = calculateHitObjectX(
+            findBpmAtTime(this.timingPoints, tickTime1000),
+            tickTime1000,
+            this.lastUpdated,
+            findVelocityMultiplierAtTime(this.timingPoints, tickTime1000)
+        );
         if (!Number.isFinite(x)) {
             return new Graphics();
         }
@@ -658,7 +698,8 @@ export default class WindowHitObject extends WindowBase {
         this.currentIndex = index;
         this.hitObjects.splice(index, 0, obj);
         const bpm1000 = findBpmAtTime(this.timingPoints, obj.pos1000);
-        const hitObj = this.createRenderedHitObject(obj, bpm1000);
+        const velocityMultiplier = findVelocityMultiplierAtTime(this.timingPoints, obj.pos1000);
+        const hitObj = this.createRenderedHitObject(obj, bpm1000, velocityMultiplier);
         this.hitObjectSpriteList.splice(index, 0, hitObj);
         this.hitObjectStage.addChild(hitObj);
         this.hitObjectStage.setChildIndex(hitObj, 0);
@@ -799,8 +840,8 @@ export default class WindowHitObject extends WindowBase {
             return;
         }
         const duration1000 = Math.max(1, obj.duration1000 || 1000);
-        const startX = calculateHitObjectX(sprite.bpm1000, obj.pos1000, time1000);
-        const targetX = calculateHitObjectX(sprite.bpm1000, obj.pos1000 + duration1000, time1000);
+        const startX = calculateHitObjectX(sprite.bpm1000, obj.pos1000, time1000, sprite.velocityMultiplier);
+        const targetX = calculateHitObjectX(sprite.bpm1000, obj.pos1000 + duration1000, time1000, sprite.velocityMultiplier);
         const viewW = G.viewport.width;
         const viewH = G.viewport.height;
 
@@ -981,7 +1022,8 @@ export default class WindowHitObject extends WindowBase {
             sprite.destroy({ children: true });
         }
         const bpm1000 = findBpmAtTime(this.timingPoints, draft.obj.pos1000);
-        const nextSprite = this.createRenderedHitObject(draft.obj, bpm1000);
+        const velocityMultiplier = findVelocityMultiplierAtTime(this.timingPoints, draft.obj.pos1000);
+        const nextSprite = this.createRenderedHitObject(draft.obj, bpm1000, velocityMultiplier);
         this.hitObjectSpriteList[draft.index] = nextSprite;
         this.hitObjectStage.addChild(nextSprite);
         this.hitObjectStage.setChildIndex(nextSprite, 0);
@@ -990,8 +1032,8 @@ export default class WindowHitObject extends WindowBase {
     }
 
     refreshSliderGeometry(sprite: HitObjectSprite, obj: HitObject, time1000: number, activeHold = false, overrideLength?: number) {
-        const tailX = calculateHitObjectX(sprite.bpm1000, obj.pos1000 + (obj.last || 0), time1000);
-        const headX = calculateHitObjectX(sprite.bpm1000, obj.pos1000, time1000);
+        const tailX = calculateHitObjectX(sprite.bpm1000, obj.pos1000 + (obj.last || 0), time1000, sprite.velocityMultiplier);
+        const headX = calculateHitObjectX(sprite.bpm1000, obj.pos1000, time1000, sprite.velocityMultiplier);
         const length = overrideLength !== undefined
             ? Math.max(0, overrideLength)
             : Math.max(0, tailX - headX);
@@ -1007,7 +1049,21 @@ export default class WindowHitObject extends WindowBase {
         }
     }
 
+    refreshObjectScrollVelocities() {
+        for (let index = 0; index < this.hitObjects.length; index++) {
+            const obj = this.hitObjects[index];
+            const sprite = this.hitObjectSpriteList[index];
+            if (!obj || !sprite) {
+                continue;
+            }
+            const timingPoint = findTimingPointAtTime(this.timingPoints, obj.pos1000);
+            sprite.bpm1000 = timingPoint?.bpm1000 || 0;
+            sprite.velocityMultiplier = getTimingPointVelocityMultiplier(timingPoint);
+        }
+    }
+
     refreshCurrentLayout() {
+        this.refreshObjectScrollVelocities();
         this.refreshRailIndices();
         this.refreshAllObjectPositions(this.lastUpdated);
     }
@@ -1069,8 +1125,8 @@ export default class WindowHitObject extends WindowBase {
         return !this.isRailSwitching(time1000);
     }
 
-    createRenderedHitObject(obj: HitObject, bpm1000: number): HitObjectSprite {
-        const sprite = renderHitObjectSprite(obj, bpm1000, {
+    createRenderedHitObject(obj: HitObject, bpm1000: number, velocityMultiplier = 1): HitObjectSprite {
+        const sprite = renderHitObjectSprite(obj, bpm1000, velocityMultiplier, {
             colors: this.colors,
             lastUpdated: this.lastUpdated,
             defaultRailY: (height) => this.getRailY(0, height)

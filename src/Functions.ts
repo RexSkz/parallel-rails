@@ -76,41 +76,62 @@ export function appendTimingPointEditingWindow(timFunc: (timingPoints: TimingPoi
             <span class="timing-editor-title">Timing Point Editor</span>
             <button type="button" id="timing-point-close">Close (\`)</button>
         </div>
-        <fieldset>
+        <fieldset class="timing-list-fieldset">
             <legend>Timing point list</legend>
-            <table width="100%" cellpadding="5" cellspacing="0">
-                <thead>
-                    <tr>
-                        <th width="20%">Action</th>
-                        <th width="20%">Pos</th>
-                        <th width="20%">BPM</th>
-                        <th width="20%">Metronome</th>
-                        <th width="20%">Kiai</th>
-                    </tr>
-                </thead>
-                <tbody></tbody>
-            </table>
+            <div class="timing-point-table-scroll">
+                <table width="100%" cellpadding="5" cellspacing="0">
+                    <thead>
+                        <tr>
+                            <th width="15%">Action</th>
+                            <th width="19%">Pos</th>
+                            <th width="17%">BPM</th>
+                            <th width="17%">Velocity</th>
+                            <th width="17%">Metronome</th>
+                            <th width="15%">Kiai</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
             <button id="timing-point-add">Add new timing point</button>
         </fieldset>
         <fieldset>
             <legend>Timing point detail</legend>
-            <fieldset>
-                <legend>BPM and position</legend>
-                <p><span>BPM(×1000): </span><input type="number" min="1" id="bpm"></p>
-                <p><span>POS(×1000): </span><input type="number" min="0" id="pos"> <span id="pos-formatted" class="timing-pos-preview">00:00:000</span></p>
-                <p><button id="use-current-time">Use current time</button></p>
-            </fieldset>
-            <fieldset>
-                <legend>Metronome</legend>
-                <input type="number" min="2" max="4" id="metronome" value="4"><span> / 4 (For instance, 4 for common and 3 for waltz)</span>
-            </fieldset>
-            <fieldset>
-                <legend>Kiai setting</legend>
-                <label for="kiai-time">
-                    <input type="checkbox" id="kiai-time" onchange="this.blur()">
-                    <span>It's kiai time!</span>
-                </label>
-            </fieldset>
+            <div class="timing-detail-grid">
+                <fieldset>
+                    <legend>BPM and position</legend>
+                    <p><span>BPM(×1000): </span><input type="number" min="1" id="bpm"></p>
+                    <p><span>POS(×1000): </span><input type="number" min="0" id="pos"> <span id="pos-formatted" class="timing-pos-preview">00:00:000</span></p>
+                    <p><button id="use-current-time">Use current time</button></p>
+                </fieldset>
+                <fieldset class="velocity-multiplier-fieldset">
+                    <legend>Velocity Multiplier</legend>
+                    <div class="velocity-preset-group" role="group" aria-label="Velocity multiplier presets">
+                        <button type="button" class="velocity-preset-btn" data-velocity-preset="0.75">0.75x</button>
+                        <button type="button" class="velocity-preset-btn" data-velocity-preset="1">1.0x</button>
+                        <button type="button" class="velocity-preset-btn" data-velocity-preset="1.5">1.5x</button>
+                        <span class="velocity-custom-badge" id="velocity-custom-badge">Custom</span>
+                    </div>
+                    <div class="velocity-custom-row">
+                        <input type="range" min="0.1" max="10" step="0.1" value="1" id="velocity-multiplier-range" aria-label="Velocity multiplier slider">
+                        <div class="velocity-input-wrap">
+                            <input type="number" min="0.1" max="10" step="0.1" value="1.0" id="velocity-multiplier" aria-label="Velocity multiplier value">
+                            <span class="velocity-unit">x</span>
+                        </div>
+                    </div>
+                </fieldset>
+                <fieldset>
+                    <legend>Metronome</legend>
+                    <input type="number" min="2" max="4" id="metronome" value="4"><span> / 4 (For instance, 4 for common and 3 for waltz)</span>
+                </fieldset>
+                <fieldset>
+                    <legend>Kiai setting</legend>
+                    <label for="kiai-time">
+                        <input type="checkbox" id="kiai-time" onchange="this.blur()">
+                        <span>It's kiai time!</span>
+                    </label>
+                </fieldset>
+            </div>
             <p><button id="timing-point-apply">Apply timing point changes</button></p>
         </fieldset>
         <fieldset>

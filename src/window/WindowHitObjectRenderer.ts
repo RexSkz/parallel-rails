@@ -47,11 +47,18 @@ function getPaletteFromColorPath(colorPath: string): NotePalette {
     return colorPath.includes('green') ? GREEN_PALETTE : ORANGE_PALETTE;
 }
 
-function createBaseContainer(obj: HitObject, bpm1000: number, context: RenderContext, labelPrefix: string): HitObjectSprite {
-    const positionX = calculateHitObjectX(bpm1000, obj.pos1000, context.lastUpdated);
+function createBaseContainer(
+    obj: HitObject,
+    bpm1000: number,
+    velocityMultiplier: number,
+    context: RenderContext,
+    labelPrefix: string
+): HitObjectSprite {
+    const positionX = calculateHitObjectX(bpm1000, obj.pos1000, context.lastUpdated, velocityMultiplier);
     const container = new Container() as HitObjectSprite;
     container.label = `${labelPrefix}_${obj.pos1000}`;
     container.bpm1000 = bpm1000;
+    container.velocityMultiplier = velocityMultiplier;
     container.hitDone = false;
     container.railIndex = 0;
     container.railY = 0;
@@ -137,21 +144,21 @@ function createSliderMiddle(colorPath: string, width: number): Container {
     return middle;
 }
 
-function createCircleHitObject(obj: HitObject, bpm1000: number, context: RenderContext): HitObjectSprite {
-    const sprite = createBaseContainer(obj, bpm1000, context, 'CIRCLE');
+function createCircleHitObject(obj: HitObject, bpm1000: number, velocityMultiplier: number, context: RenderContext): HitObjectSprite {
+    const sprite = createBaseContainer(obj, bpm1000, velocityMultiplier, context, 'CIRCLE');
     const palette = getNotePalette(obj.color);
     sprite.addChild(createCircleBody(palette, obj.color === 1 ? 'orange' : 'green'));
     return sprite;
 }
 
-function createSliderHitObject(obj: HitObject, bpm1000: number, context: RenderContext): HitObjectSprite {
-    const slider = createBaseContainer(obj, bpm1000, context, 'SLIDER');
+function createSliderHitObject(obj: HitObject, bpm1000: number, velocityMultiplier: number, context: RenderContext): HitObjectSprite {
+    const slider = createBaseContainer(obj, bpm1000, velocityMultiplier, context, 'SLIDER');
     const palette = getNotePalette(obj.color);
     const colorPath = obj.color === 1 ? 'orange' : 'green';
     const body = createCircleBody(palette, `${colorPath}_head`);
     const endCap = createCircleBody(palette, `${colorPath}_tail`);
     const tailTime1000 = obj.pos1000 + (obj.last || 0);
-    const tailPositionX = calculateHitObjectX(bpm1000, tailTime1000, context.lastUpdated);
+    const tailPositionX = calculateHitObjectX(bpm1000, tailTime1000, context.lastUpdated, velocityMultiplier);
     const length = Math.max(HITOBJ_CIRCLE_RADIUS * 2, tailPositionX - slider.x);
     const bar = createSliderMiddle(colorPath, Math.max(0, length));
     bar.label = `SLIDER_BAR_${obj.pos1000}`;
@@ -164,8 +171,8 @@ function createSliderHitObject(obj: HitObject, bpm1000: number, context: RenderC
     return slider;
 }
 
-function createBonusHitObject(obj: HitObject, bpm1000: number, context: RenderContext): HitObjectSprite {
-    const bonus = createBaseContainer(obj, bpm1000, context, 'BONUS');
+function createBonusHitObject(obj: HitObject, bpm1000: number, velocityMultiplier: number, context: RenderContext): HitObjectSprite {
+    const bonus = createBaseContainer(obj, bpm1000, velocityMultiplier, context, 'BONUS');
     const r = BONUS_RADIUS;
 
     const diamond = new Graphics();
@@ -202,12 +209,17 @@ function createBonusHitObject(obj: HitObject, bpm1000: number, context: RenderCo
     return bonus;
 }
 
-export function renderHitObjectSprite(obj: HitObject, bpm1000: number, context: RenderContext): HitObjectSprite {
+export function renderHitObjectSprite(
+    obj: HitObject,
+    bpm1000: number,
+    velocityMultiplier: number,
+    context: RenderContext
+): HitObjectSprite {
     if (obj.type === 1) {
-        return createSliderHitObject(obj, bpm1000, context);
+        return createSliderHitObject(obj, bpm1000, velocityMultiplier, context);
     }
     if (obj.type === 2) {
-        return createBonusHitObject(obj, bpm1000, context);
+        return createBonusHitObject(obj, bpm1000, velocityMultiplier, context);
     }
-    return createCircleHitObject(obj, bpm1000, context);
+    return createCircleHitObject(obj, bpm1000, velocityMultiplier, context);
 }

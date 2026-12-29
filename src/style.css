@@ -242,6 +242,129 @@ body {
     font-family: Consolas, monospace;
     font-size: 12.5px;
 }
+.timing-point-table-scroll {
+    max-height: clamp(160px, 28vh, 280px);
+    overflow-y: auto;
+    overflow-x: auto;
+    border: 1px solid rgba(56, 189, 248, 0.24);
+    border-radius: 8px;
+    margin-bottom: 10px;
+    background: rgba(6, 11, 20, 0.45);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(56, 189, 248, 0.5) rgba(6, 11, 20, 0.55);
+}
+.timing-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+    margin-bottom: 10px;
+}
+.timing-detail-grid > fieldset {
+    margin: 0;
+}
+@media (max-width: 820px) {
+    .timing-detail-grid {
+        grid-template-columns: 1fr;
+    }
+}
+.timing-point-table-scroll::-webkit-scrollbar,
+.timing-editor-wrapper::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+.timing-point-table-scroll::-webkit-scrollbar-track,
+.timing-editor-wrapper::-webkit-scrollbar-track {
+    background: rgba(6, 11, 20, 0.55);
+    border-radius: 4px;
+}
+.timing-point-table-scroll::-webkit-scrollbar-thumb,
+.timing-editor-wrapper::-webkit-scrollbar-thumb {
+    background: rgba(56, 189, 248, 0.45);
+    border-radius: 4px;
+}
+.timing-point-table-scroll::-webkit-scrollbar-thumb:hover,
+.timing-editor-wrapper::-webkit-scrollbar-thumb:hover {
+    background: rgba(103, 232, 249, 0.72);
+}
+.timing-point-table-scroll table {
+    width: 100%;
+    border: none;
+    border-radius: 0;
+    margin-bottom: 0;
+    overflow: visible;
+}
+.timing-point-table-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: rgba(15, 29, 51, 0.98);
+    box-shadow: 0 1px 0 rgba(56, 189, 248, 0.24);
+}
+.velocity-preset-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.timing-editor-wrapper button.velocity-preset-btn {
+    min-width: 68px;
+    height: 30px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+.timing-editor-wrapper button.velocity-preset-btn.is-active {
+    border-color: #38e8ff;
+    background: rgba(56, 189, 248, 0.28);
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(56, 232, 255, 0.28);
+}
+.velocity-custom-badge {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 180, 209, 0.28);
+    background: rgba(6, 11, 20, 0.55);
+    color: #94b4d1;
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    line-height: 1;
+}
+.velocity-custom-badge.is-active {
+    border-color: rgba(250, 204, 21, 0.72);
+    background: rgba(250, 204, 21, 0.16);
+    color: #fde047;
+}
+.velocity-custom-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.velocity-custom-row input[type=range] {
+    flex: 1 1 auto;
+    min-width: 140px;
+}
+.velocity-input-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+.velocity-input-wrap input[type=number] {
+    width: 84px;
+}
+.velocity-unit {
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: #7dd3fc;
+}
 .timing-editor-wrapper tbody tr {
     cursor: pointer;
     transition: background-color 0.14s ease;
