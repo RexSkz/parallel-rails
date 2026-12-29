@@ -95,48 +95,41 @@ Every `.pr` file contains `{ "timingPoints": [...], "hitObjects": [...] }`.
 - **Buildups**: Escalate subdivision step-by-step (quarters → eighths →
   sixteenths or double-kick + Bonus launch) leading into drops and Kiai sections.
 
-### Strong Dynamic Contrast (Do NOT Flatten Density)
-- Respect the song's loud/quiet contour:
-  - **Quiet intros, breakdowns, ambient pads**: keep sparse with generous rests
-    and flowing sliders so the player feels space and anticipation.
-  - **Verses / grooves**: steady, playable rhythmic pockets that track bass,
-    hi-hats, and vocal/melodic hooks.
-  - **Drops / Kiai**: release full energy with denser patterns, rapid streams,
-    call-and-response bursts, and bold rail switches.
+### Strong Dynamic Contrast (Listen First — Never Judge Density by `kiai` Alone)
+- Respect the song's **actual audible energy**, not just the `kiai` flag:
+  - **Quiet intros, ambient breakdowns, vocal/pad-only passages**: keep sparse with generous rests and flowing sliders so the player feels space and anticipation.
+  - **Non-Kiai rhythmic verses & energetic bridges**: if the track still has a driving beat and clear rhythmic groove (even when `kiai: false`), maintain full, normal rhythmic density instead of artificially turning it into a sparse rest section.
+  - **Gentle/melodic Kiai sections**: not every Kiai needs frantic rail switches — calm or melodic chorus halves can stay grounded with minimal/zero Bonus switches to create contrast before an explosive finale.
+  - **Peak drops / Frenzy Kiai**: release full energy with rapid bursts, long continuous streams ("yudan"), syncopated tuplets, and bold rail switches.
+
+### Burst Ladder, Long Streams ("Yudan" / 鱼蛋), and Off-Grid Syncopation
+- **Escalate along the burst ladder**:
+  1. **Triples (3-note), Quints (5-note), Septs (7-note)** for crisp rhythmic accents, fills, and call-and-response phrases.
+  2. **"Yudan" (鱼蛋) — Long Continuous Streams**: extended uninterrupted 16th-note streams (9, 12, 16, or even cross-bar 24–40 notes). Do **not** reduce "yudan" to mechanically repeating `5+5+Bonus` every bar; vary stream lengths and internal orange/green weaves while keeping percussion musicality intact (Orange `1` = low "don" / kick / low tom; Green `0` = crisp "ka/cha" / snare / hi-hat / treble accent).
+  3. **Stream-Into-Bonus Launch (鱼蛋直连 Bonus)**: run a long continuous stream straight into the final sixteenth right before a Bonus switch (zero unnecessary gap before the Bonus), so the player sprints at full speed directly into the warp launch.
+- **Off-Grid Syncopation & Tuplets (High-Craft Difficulty)**:
+  - **4-in-the-space-of-5 (Stretched Syncopation)**: take a 5-note span (e.g., `OOGGO` across slots `0, 1, 2, 3, 4` = 1 beat), keep the first and last `O` locked to the beat boundaries (`0` and `4`), and redistribute the middle into **4 evenly spaced notes (`O G G O`)** at `0, 4/3, 8/3, 4` sixteenths. Even though the inner notes sit off the 16th grid, the phrase locks on-beat and feels deliberately syncopated.
+  - **Dense 4-in-the-space-of-3 (Compressed Breakbeat Tuplet)**: on breakbeats, snare rolls, or glitchy micro-fills, replace a 3-note burst span with **4 evenly spaced notes** compressed into that tight window (off-grid floating-point ms timestamps). This adds strong rhythmic character and raises technical difficulty.
 
 ### Natural Ending & Outro Restraint (Do NOT Over-Chart Fade-Outs)
-- End the chart at the **natural musical resolution** (e.g., the final chord
-  hit, final cadence, or first exhale after the last Kiai), NOT by forcibly
-  filling every audible tail or volume fade-out until silence.
-- Leave quiet lingering reverb, fading piano echoes, or volume-faded synth
-  outros un-charted so the song closes with poise and emotional resonance.
-- Settle cumulative rail travel cleanly back to `0` by that natural ending bar.
+- End the chart at the **natural musical resolution** (e.g., a **single final impact note** right when the last Kiai resolves into a fade-out, without trailing sliders if the music is already fading away).
+- Leave quiet lingering reverb, fading echoes, or volume-faded synth outros un-charted so the song closes with poise and emotional resonance.
+- Settle cumulative rail travel cleanly back to `0` by that natural ending note.
 
-### Purposeful Sliders
-- Whenever a sustained element (pad, strings, synth lead, bass glide, vocal
-  hold) lasts **≥ 1/2 measure (≥ 2 beats)**, prefer a `Slider` (`type: 1`) over
-  disconnected taps.
-- Match slider color to musical register (warm bass/low pad → Orange `1`;
-  airy lead/strings/bell/high vocal → Green `0`).
+### Purposeful Sliders & High-Difficulty Slider Combos
+- Whenever a sustained musical element (pad, strings, synth lead, bass glide, vocal hold) lasts **> 1/4 measure (> 1 beat)**, consider giving it a dedicated `Slider` (`type: 1`) instead of disconnected taps.
+- Match slider color to musical register (warm bass/low pad → Orange `1`; airy lead/strings/bell/high vocal → Green `0`).
+- **Slider-Combo Patterns** (always keeping ≥ 220–265ms tail release clearance):
+  - **Classic**: `Burst + Slider + Burst` (e.g., 3-note or 5-note burst resolving into a slider, then launching into the next burst).
+  - **Fast High-Difficulty**: `Burst + Slider + Single Note + Slider` — rapid alternation between burst, hold-release, precision single tap, and immediate re-hold dramatically elevates technical feel and difficulty.
 
 ### Expressive Bonus Rail-Switch Choreography
-- **Micro-Switch Flurries**: 3–4 rapid consecutive switches on a buildup or
-  pre-entry bar (e.g., `-1 → +2 → -2 → +1`) deliver kinetic punch without needing
-  BPM changes.
-- **Mega-Warp Sweeps**: During 1–2 measure risers, filter sweeps, or dramatic
-  transitions, a single large-`delta` switch (e.g., `delta: +12` to `+20` or
-  `-12` to `-20` spanning 1–2 full measures) pairs with the quartic ease-out
-  curve for a signature rollercoaster thrill that lands seamlessly on Beat 1.
-- **High-Energy Kiai Burst (`5 + 5 + 3-note space`)**:
-  On a 16th-note measure grid (`16` slots = `5 + 1 + 5 + 1 + 3 + 1`):
-  - Slot `0..4`: 5 rapid notes (e.g. `fjfjf` = `1,1,1,1,1` or alternating)
-  - Slot `5`: 1 sixteenth rest (`_`)
-  - Slot `6..10`: 5 rapid notes (e.g. `dkdkd` = `0,0,0,0,0` or alternating)
-  - Slot `11`: 1 sixteenth rest (`_`)
-  - Slot `12`: Bonus (`duration1000` = 3 sixteenths, covering slots `12..14`)
-  - Slot `15`: 1 sixteenth rest (`_`) before next bar's Beat 1.
-- **Subtle Groove Switches**: Use `±1` or `±2` switches at phrase boundaries
-  (every 4–8 bars) to mirror harmonic lifts or drops.
+- **Hook-Synced Crisp `±1` / `±2` Switches**: use quick `±1` / `±2` rail shifts in tight, energetic grooves and hook entries (e.g., pre-drop scratch micro-flurry leading into a phrase-responsive Hook) so the rail breathes directly with the rhythm.
+- **Micro-Switch Flurries**: 3–4 rapid consecutive switches on a buildup or scratch break (e.g., `-2 → +2 → -3`) deliver kinetic punch without needing BPM changes.
+- **End-of-Section SDVX-Style Long Orbit Warp**: when a high-energy section concludes into a breathing gap or transition rest, use a single long-duration, large-`delta` switch (e.g., `delta: ±10` to `±18` spanning 0.5–2 measures) paired with the quartic ease-out curve — evoking the thrilling Sound Voltex sensation of the track sweeping a full turn across the viewport before landing cleanly on Beat 1.
+- **Restraint Creates Impact**: keep calm sections and steady groove sections largely or completely switch-free (reserving switches for a final rocket launch or major section handoff) so high-energy Bonus choreography hits much harder.
+- **High-Energy Kiai Variation (`5 + 5 + 3-note space`)**:
+  Still a great occasional accent on a 16th-note measure grid (`16` slots = `5 + 1 + 5 + 1 + 3 + 1`: slots `0..4` = 5 notes, slot `5` = rest, slots `6..10` = 5 notes, slot `11` = rest, slot `12` = Bonus spanning `3` sixteenths, slot `15` = rest) — mix it with true long streams, triples/quints/septs, and tuplets rather than overusing it.
 
 ---
 
