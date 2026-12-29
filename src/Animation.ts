@@ -50,6 +50,10 @@ export default class Animation {
             console.error('Param `end` must be a function or object!');
         }
         for (const key in result) {
+            if (key === 'transformScale') {
+                start[key] = sprite.scale.x;
+                continue;
+            }
             if (!(key in sprite)) {
                 console.warn(`Sprite has no key: '${key}'!`, sprite);
             }
@@ -85,6 +89,7 @@ export default class Animation {
                 if (key === 'transformScale') {
                     const scale = item.func(Number(item.start[key]), Number(result[key]), item.currentFrames / item.totalFrames);
                     item.sprite.scale.set(scale, scale);
+                    Reflect.set(item.sprite, 'transformScale', scale);
                 } else {
                     Reflect.set(item.sprite, key, item.func(Number(item.start[key]), Number(result[key]), item.currentFrames / item.totalFrames));
                 }

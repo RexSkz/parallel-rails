@@ -14,6 +14,7 @@ import type { MusicMeta, SceneDebugSnapshot } from '../types';
 
 type StationCardEntry = {
     container: Container;
+    cardBody: Container;
     bg: Graphics;
     node: Graphics;
     titleText: Text;
@@ -23,6 +24,14 @@ type StationCardEntry = {
     index: number;
 };
 
+const STATION_CARD_HEIGHT = 72;
+const STATION_HEADER_CLEARANCE = 76;
+const STATION_BOTTOM_CLEARANCE = 28;
+const STATION_MAX_VISIBLE_OFFSET = 5;
+const STATION_SCALES = [1.0, 0.85, 0.72, 0.60, 0.50, 0.42];
+const STATION_GAPS = [14, 11, 8, 6, 4];
+const STATION_ALPHAS = [1.0, 0.88, 0.70, 0.50, 0.30, 0.12, 0];
+
 export default class SceneMusicSelect extends SceneBase {
     static readonly sceneName = 'SceneMusicSelect';
     selected: number;
@@ -30,6 +39,9 @@ export default class SceneMusicSelect extends SceneBase {
     musicListSprite!: Container;
     dimOverlay!: Graphics;
     railLine!: Graphics;
+    miniScrollTrack!: Graphics;
+    miniScrollThumb!: Graphics;
+    trackCounterText!: Text;
     stationCards: StationCardEntry[];
 
     // Featured left album card
@@ -47,6 +59,10 @@ export default class SceneMusicSelect extends SceneBase {
     headerModeText!: Text;
     unsubscribeBrightness: (() => void) | null;
     coverLoadToken: number;
+    wheelDeltaAccum: number;
+    lastWheelTime: number;
+    lastNotchStepTime: number;
+    boundHandleWheel: (event: WheelEvent) => void;
 
     constructor() {
         super();
@@ -55,6 +71,10 @@ export default class SceneMusicSelect extends SceneBase {
         this.coverSprite = null;
         this.unsubscribeBrightness = null;
         this.coverLoadToken = 0;
+        this.wheelDeltaAccum = 0;
+        this.lastWheelTime = 0;
+        this.lastNotchStepTime = 0;
+        this.boundHandleWheel = (event: WheelEvent) => this.handleWheel(event);
         this.loadResource({
             audio: [
                 'se/menu-cursor.mp3',
@@ -123,6 +143,7 @@ export default class SceneMusicSelect extends SceneBase {
         this.buildFeaturedCard();
         this.buildTransitRailAndStations();
         this.syncSelectionVisuals(true);
+        window.addEventListener('wheel', this.boundHandleWheel, { passive: false });
     }
 
     private buildHeader() {
@@ -286,17 +307,27 @@ export default class SceneMusicSelect extends SceneBase {
         this.railLine.label = 'TRANSIT_VERTICAL_RAIL';
         G.graphics.setPosition(this.railLine, (w: number, h: number) => {
             const railX = this.getRailLineX(w);
+            const top = STATION_HEADER_CLEARANCE;
+            const bottom = Math.max(top + 160, h - STATION_BOTTOM_CLEARANCE);
+            const fadeLen = Math.min(56, (bottom - top) * 0.16);
             this.railLine.clear();
-            this.railLine.moveTo(railX, 88).lineTo(railX, h - 32);
+            // Main glowing rail core
+            this.railLine.moveTo(railX, top + fadeLen).lineTo(railX, bottom - fadeLen);
             this.railLine.stroke({ width: 7, color: CYBER_THEME.railCyan, alpha: 0.14 });
-            this.railLine.moveTo(railX, 88).lineTo(railX, h - 32);
+            this.railLine.moveTo(railX, top + fadeLen).lineTo(railX, bottom - fadeLen);
             this.railLine.stroke({ width: 2, color: CYBER_THEME.railCyan, alpha: 0.72 });
+            // Soft tapered ends matching the edge fade of stations
+            this.railLine.moveTo(railX, top).lineTo(railX, top + fadeLen);
+            this.railLine.stroke({ width: 2, color: CYBER_THEME.railCyan, alpha: 0.22 });
+            this.railLine.moveTo(railX, bottom - fadeLen).lineTo(railX, bottom);
+            this.railLine.stroke({ width: 2, color: CYBER_THEME.railCyan, alpha: 0.22 });
             return { x: 0, y: 0 };
         });
         this.stage.addChild(this.railLine);
 
         this.musicListSprite = new Container();
         this.musicListSprite.label = 'TRANSIT_STATION_LIST';
+        this.musicListSprite.sortableChildren = true;
         this.stage.addChild(this.musicListSprite);
 
         this.stationCards = [];
@@ -304,8 +335,12 @@ export default class SceneMusicSelect extends SceneBase {
         musics.forEach((music, index) => {
             const card = new Container();
             card.label = `STATION_CARD_${index}`;
+            card.pivot.set(0, STATION_CARD_HEIGHT * 0.5);
             card.eventMode = 'static';
             card.cursor = 'pointer';
+
+            const cardBody = new Container();
+            cardBody.label = `STATION_BODY_${index}`;
 
             const bg = new Graphics();
             const node = new Graphics();
@@ -333,12 +368,14 @@ export default class SceneMusicSelect extends SceneBase {
                 fill: '#04121f'
             }, { x: 0, y: 17 });
 
+            cardBody.addChild(bg);
+            cardBody.addChild(titleText);
+            cardBody.addChild(metaText);
+            cardBody.addChild(badgeBg);
+            cardBody.addChild(badgeText);
+
             card.addChild(node);
-            card.addChild(bg);
-            card.addChild(titleText);
-            card.addChild(metaText);
-            card.addChild(badgeBg);
-            card.addChild(badgeText);
+            card.addChild(cardBody);
 
             card.on('pointertap', () => {
                 if (this.selected === index) {
@@ -353,6 +390,7 @@ export default class SceneMusicSelect extends SceneBase {
             this.musicListSprite.addChild(card);
             this.stationCards.push({
                 container: card,
+                cardBody,
                 bg,
                 node,
                 titleText,
@@ -362,6 +400,25 @@ export default class SceneMusicSelect extends SceneBase {
                 index
             });
         });
+
+        // Right-side mini progress rail & track counter (Proposal C)
+        this.miniScrollTrack = new Graphics();
+        this.miniScrollTrack.label = 'TRANSIT_MINI_SCROLL_TRACK';
+        this.stage.addChild(this.miniScrollTrack);
+
+        this.miniScrollThumb = new Graphics();
+        this.miniScrollThumb.label = 'TRANSIT_MINI_SCROLL_THUMB';
+        this.stage.addChild(this.miniScrollThumb);
+
+        this.trackCounterText = G.graphics.createText('', {
+            fontFamily: CYBER_THEME.fontMono,
+            fontSize: 10.5,
+            fontWeight: '700',
+            letterSpacing: 1,
+            fill: CYBER_THEME.textCyan
+        }, { x: 0, y: 0 });
+        this.trackCounterText.anchor.set(1, 1);
+        this.stage.addChild(this.trackCounterText);
     }
 
     private getRailLineX(w: number): number {
@@ -371,7 +428,121 @@ export default class SceneMusicSelect extends SceneBase {
 
     private getStationCardWidth(w: number): number {
         const railX = this.getRailLineX(w);
-        return Math.max(300, Math.min(540, w - railX - 52));
+        return Math.max(280, Math.min(520, w - railX - 78));
+    }
+
+    private getMiniScrollMetrics(w: number, h: number, total: number) {
+        const railX = this.getRailLineX(w);
+        const cardW = this.getStationCardWidth(w);
+        const trackX = Math.min(w - 22, railX + 38 + cardW + 20);
+        const trackTop = STATION_HEADER_CLEARANCE + 28;
+        const trackBottom = Math.max(trackTop + 80, h - STATION_BOTTOM_CLEARANCE - 16);
+        const trackHeight = trackBottom - trackTop;
+        const thumbHeight = Math.max(24, Math.min(64, (trackHeight / Math.max(1, total)) * 2.2));
+        const progress = total > 1 ? this.selected / (total - 1) : 0;
+        const thumbY = trackTop + progress * (trackHeight - thumbHeight);
+        return { trackX, trackTop, trackHeight, thumbHeight, thumbY };
+    }
+
+    private computeStationLayout(offset: number, vw: number, vh: number) {
+        const railX = this.getRailLineX(vw);
+        const topBound = STATION_HEADER_CLEARANCE;
+        const bottomBound = Math.max(topBound + 160, vh - STATION_BOTTOM_CLEARANCE);
+        const centerY = (topBound + bottomBound) * 0.5;
+        const halfSpan = (bottomBound - topBound) * 0.5;
+
+        const abs = Math.abs(offset);
+        const sign = Math.sign(offset);
+        const scale = STATION_SCALES[Math.min(abs, STATION_SCALES.length - 1)];
+        const gapFactor = Math.min(1, Math.max(0.55, halfSpan / 330));
+
+        // Zero-overlap tapered stack: accumulate actual scaled card heights + tapering gaps
+        let dy = 0;
+        for (let step = 1; step <= abs; step++) {
+            const prevScale = STATION_SCALES[Math.min(step - 1, STATION_SCALES.length - 1)];
+            const curScale = STATION_SCALES[Math.min(step, STATION_SCALES.length - 1)];
+            const baseGap = STATION_GAPS[Math.min(step - 1, STATION_GAPS.length - 1)];
+            dy += (STATION_CARD_HEIGHT * prevScale) * 0.5
+                + (STATION_CARD_HEIGHT * curScale) * 0.5
+                + baseGap * gapFactor;
+        }
+
+        const baseAlpha = abs <= STATION_MAX_VISIBLE_OFFSET
+            ? STATION_ALPHAS[Math.min(abs, STATION_ALPHAS.length - 1)]
+            : 0;
+        const outerEdge = dy + STATION_CARD_HEIGHT * scale * 0.5;
+        const edgeClearance = halfSpan - outerEdge;
+        const edgeFade = abs === 0
+            ? 1
+            : edgeClearance <= 0
+                ? 0
+                : Math.min(1, edgeClearance / 40);
+        const alpha = baseAlpha * edgeFade;
+
+        return {
+            x: railX,
+            y: centerY + sign * dy,
+            transformScale: scale,
+            alpha
+        };
+    }
+
+    private formatTruncatedLabel(text: string, maxChars: number): string {
+        if (text.length <= maxChars) {
+            return text;
+        }
+        return `${text.slice(0, Math.max(1, maxChars - 1))}…`;
+    }
+
+    private syncMiniScrollbar(immediate: boolean) {
+        const total = (G.musics || []).length;
+        const showTrack = total > 1;
+        this.miniScrollTrack.visible = showTrack;
+        this.miniScrollThumb.visible = showTrack;
+        this.trackCounterText.visible = total > 0;
+
+        if (total <= 0) {
+            return;
+        }
+
+        const currentNum = String(this.selected + 1).padStart(2, '0');
+        const totalNum = String(total).padStart(2, '0');
+        this.trackCounterText.text = `${currentNum} / ${totalNum}`;
+
+        G.graphics.setPosition(this.miniScrollTrack, (w: number, h: number) => {
+            const { trackX, trackTop, trackHeight } = this.getMiniScrollMetrics(w, h, total);
+            this.miniScrollTrack.clear();
+            this.miniScrollTrack.roundRect(trackX - 2, trackTop, 4, trackHeight, 2);
+            this.miniScrollTrack.fill({ color: CYBER_THEME.panelBorderMuted, alpha: 0.34 });
+            return { x: 0, y: 0 };
+        });
+
+        G.graphics.setPosition(this.trackCounterText, (w: number, h: number) => {
+            const { trackX, trackTop } = this.getMiniScrollMetrics(w, h, total);
+            return { x: trackX + 2, y: trackTop - 10 };
+        });
+
+        const drawThumb = (thumbHeight: number) => {
+            this.miniScrollThumb.clear();
+            this.miniScrollThumb.roundRect(-5, -3, 10, thumbHeight + 6, 5);
+            this.miniScrollThumb.fill({ color: CYBER_THEME.railCyan, alpha: 0.22 });
+            this.miniScrollThumb.roundRect(-2, 0, 4, thumbHeight, 2);
+            this.miniScrollThumb.fill({ color: CYBER_THEME.railCyan, alpha: 0.96 });
+        };
+
+        const initialMetrics = this.getMiniScrollMetrics(G.viewport.width, G.viewport.height, total);
+        drawThumb(initialMetrics.thumbHeight);
+
+        const thumbSpec = (w: number, h: number) => {
+            const metrics = this.getMiniScrollMetrics(w, h, total);
+            return { x: metrics.trackX, y: metrics.thumbY };
+        };
+
+        if (immediate) {
+            G.graphics.setPosition(this.miniScrollThumb, thumbSpec);
+        } else {
+            G.animation.set(this.miniScrollThumb, thumbSpec, 16);
+        }
     }
 
     private refreshModeLabels() {
@@ -407,41 +578,58 @@ export default class SceneMusicSelect extends SceneBase {
         }
         this.refreshModeLabels();
 
-        const cardH = 72;
-        const rowStep = 86;
+        const cardH = STATION_CARD_HEIGHT;
+        const w = G.viewport.width;
+        const h = G.viewport.height;
+        const cardW = this.getStationCardWidth(w);
+        const total = this.stationCards.length;
 
         for (const entry of this.stationCards) {
             const isSelected = entry.index === this.selected;
             const offset = entry.index - this.selected;
-            const w = G.viewport.width;
-            const cardW = this.getStationCardWidth(w);
+            const absOffset = Math.abs(offset);
+            const targetLayout = this.computeStationLayout(offset, w, h);
+            const connectorLen = isSelected
+                ? 24
+                : Math.round(36 / Math.max(0.4, targetLayout.transformScale));
+            const music = musics[entry.index];
+
+            entry.container.zIndex = total - absOffset;
+            entry.cardBody.x = connectorLen;
 
             entry.bg.clear();
             entry.bg.roundRect(0, 0, cardW, cardH, 10);
             entry.bg.fill({
                 color: isSelected ? CYBER_THEME.panelBgAlt : CYBER_THEME.panelBg,
-                alpha: isSelected ? 0.92 : 0.68
+                alpha: isSelected ? 0.94 : 0.82
             });
             entry.bg.stroke({
                 width: isSelected ? 1.8 : 1,
                 color: isSelected ? CYBER_THEME.railCyan : CYBER_THEME.panelBorderMuted,
-                alpha: isSelected ? 0.98 : 0.7
+                alpha: isSelected ? 0.98 : 0.78
             });
             if (isSelected) {
                 entry.bg.roundRect(0, 12, 4, cardH - 24, 2).fill({ color: CYBER_THEME.railCyan, alpha: 1 });
             }
 
-            // Station node on the vertical transit rail
+            // Station node anchored at (0, cardH * 0.5) on the vertical transit rail
             entry.node.clear();
-            const connectorLen = isSelected ? 26 : 38;
-            entry.node.moveTo(-connectorLen, cardH * 0.5).lineTo(0, cardH * 0.5);
-            entry.node.stroke({ width: isSelected ? 2 : 1, color: CYBER_THEME.railCyan, alpha: isSelected ? 0.9 : 0.35 });
+            entry.node.moveTo(0, cardH * 0.5).lineTo(connectorLen, cardH * 0.5);
+            entry.node.stroke({ width: isSelected ? 2 : 1, color: CYBER_THEME.railCyan, alpha: isSelected ? 0.9 : 0.42 });
             if (isSelected) {
-                entry.node.circle(-connectorLen, cardH * 0.5, 10).fill({ color: CYBER_THEME.railCyan, alpha: 0.25 });
-                entry.node.circle(-connectorLen, cardH * 0.5, 5.5).fill({ color: CYBER_THEME.railWhite, alpha: 1 });
+                entry.node.circle(0, cardH * 0.5, 10).fill({ color: CYBER_THEME.railCyan, alpha: 0.25 });
+                entry.node.circle(0, cardH * 0.5, 5.5).fill({ color: CYBER_THEME.railWhite, alpha: 1 });
             } else {
-                entry.node.circle(-connectorLen, cardH * 0.5, 4).fill({ color: CYBER_THEME.panelBg, alpha: 1 });
-                entry.node.circle(-connectorLen, cardH * 0.5, 4).stroke({ width: 1.5, color: CYBER_THEME.railCyan, alpha: 0.55 });
+                entry.node.circle(0, cardH * 0.5, 4).fill({ color: CYBER_THEME.panelBg, alpha: 1 });
+                entry.node.circle(0, cardH * 0.5, 4).stroke({ width: 1.5, color: CYBER_THEME.railCyan, alpha: 0.6 });
+            }
+
+            if (music) {
+                const num = String(entry.index + 1).padStart(2, '0');
+                const maxTitleChars = Math.max(16, Math.floor((cardW - (isSelected ? 116 : 44)) / 9.2));
+                const maxMetaChars = Math.max(20, Math.floor((cardW - 44) / 7.2));
+                entry.titleText.text = this.formatTruncatedLabel(`${num}.  ${music.name}`, maxTitleChars);
+                entry.metaText.text = this.formatTruncatedLabel(`${music.artist}  ·  ${music.creator}`, maxMetaChars);
             }
 
             entry.titleText.style.fill = isSelected ? CYBER_THEME.textPrimary : CYBER_THEME.textSecondary;
@@ -458,21 +646,38 @@ export default class SceneMusicSelect extends SceneBase {
                 entry.badgeText.y = 18;
             }
 
-            const posSpec = (vw: number, vh: number) => {
-                const railX = this.getRailLineX(vw);
-                const xOffset = isSelected ? 26 : 38;
-                return {
-                    x: railX + xOffset,
-                    y: Math.max(92, vh * 0.5 - cardH * 0.5 + offset * rowStep + 18)
-                };
-            };
+            const willBeVisible = targetLayout.alpha > 0.01;
+            const wasVisible = entry.container.visible && entry.container.alpha > 0.01;
+            entry.container.eventMode = targetLayout.alpha >= 0.14 ? 'static' : 'none';
+
+            const posSpec = (vw: number, vh: number) => this.computeStationLayout(offset, vw, vh);
 
             if (immediate) {
+                entry.container.visible = willBeVisible;
+                G.graphics.setPosition(entry.container, posSpec);
+            } else if (!wasVisible && !willBeVisible) {
+                entry.container.visible = false;
                 G.graphics.setPosition(entry.container, posSpec);
             } else {
-                G.animation.set(entry.container, posSpec, 18);
+                if (!wasVisible && willBeVisible) {
+                    const entryStart = this.computeStationLayout(offset + (offset >= 0 ? 1 : -1), w, h);
+                    entry.container.x = entryStart.x;
+                    entry.container.y = entryStart.y;
+                    entry.container.scale.set(entryStart.transformScale, entryStart.transformScale);
+                    entry.container.alpha = 0;
+                    entry.container.visible = true;
+                } else {
+                    entry.container.visible = true;
+                }
+                G.animation.set(entry.container, posSpec, 18, G.animation.EASE_OUT_EXPO, false, () => {
+                    if (entry.container.alpha <= 0.01) {
+                        entry.container.visible = false;
+                    }
+                });
             }
         }
+
+        this.syncMiniScrollbar(immediate);
     }
 
     private async loadCoverArtwork(src: string) {
@@ -529,6 +734,60 @@ export default class SceneMusicSelect extends SceneBase {
         }
     }
 
+    private stepSelection(delta: -1 | 1) {
+        if (!G.musics?.length) {
+            return;
+        }
+        this.selected = (this.selected + delta + G.musics.length) % G.musics.length;
+        G.audio.playSE('se/menu-cursor.mp3');
+        this.syncSelectionVisuals(false);
+    }
+
+    private handleWheel(event: WheelEvent) {
+        if (G.scene !== this || !G.musics?.length || G.nativeInputFocused) {
+            return;
+        }
+        const target = event.target as HTMLElement | null;
+        if (target?.closest('.bg-brightness-control, .mobile-keypad')) {
+            return;
+        }
+        const deltaPx = event.deltaMode === 1
+            ? event.deltaY * 40
+            : event.deltaMode === 2
+                ? event.deltaY * 400
+                : event.deltaY;
+        if (deltaPx === 0) {
+            return;
+        }
+        event.preventDefault();
+
+        const now = performance.now();
+        if (now - this.lastWheelTime > 160 || Math.sign(deltaPx) !== Math.sign(this.wheelDeltaAccum)) {
+            this.wheelDeltaAccum = 0;
+        }
+        this.lastWheelTime = now;
+
+        // Discrete mouse wheel notch: 1 notch = 1 track
+        if (Math.abs(deltaPx) >= 48) {
+            if (now - this.lastNotchStepTime < 40) {
+                return;
+            }
+            this.lastNotchStepTime = now;
+            this.wheelDeltaAccum = 0;
+            this.stepSelection(deltaPx > 0 ? 1 : -1);
+            return;
+        }
+
+        // Precision trackpad: accumulate smooth delta until one step threshold
+        this.wheelDeltaAccum += deltaPx;
+        const stepThreshold = 56;
+        if (Math.abs(this.wheelDeltaAccum) >= stepThreshold) {
+            const dir: -1 | 1 = this.wheelDeltaAccum > 0 ? 1 : -1;
+            this.wheelDeltaAccum -= dir * stepThreshold;
+            this.stepSelection(dir);
+        }
+    }
+
     update() {
         if (!G.musics?.length) {
             return;
@@ -536,13 +795,9 @@ export default class SceneMusicSelect extends SceneBase {
         if (G.input.isPressed(G.input.ESC)) {
             this.goBack();
         } else if (G.input.isPressed(G.input.UP) || G.input.isPressed(G.input.LEFT)) {
-            this.selected = (this.selected - 1 + G.musics.length) % G.musics.length;
-            G.audio.playSE('se/menu-cursor.mp3');
-            this.syncSelectionVisuals(false);
+            this.stepSelection(-1);
         } else if (G.input.isPressed(G.input.DOWN) || G.input.isPressed(G.input.RIGHT)) {
-            this.selected = (this.selected + 1) % G.musics.length;
-            G.audio.playSE('se/menu-cursor.mp3');
-            this.syncSelectionVisuals(false);
+            this.stepSelection(1);
         } else if (G.input.isPressed(G.input.ENTER)) {
             this.launchSelected();
         }
@@ -555,6 +810,7 @@ export default class SceneMusicSelect extends SceneBase {
     }
 
     onTerminate() {
+        window.removeEventListener('wheel', this.boundHandleWheel);
         this.unsubscribeBrightness?.();
         this.unsubscribeBrightness = null;
     }

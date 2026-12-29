@@ -82,7 +82,9 @@ export default class Graphics {
             const result = this.painter(sprite, pos);
             for (const key in result) {
                 if (key === 'transformScale') {
-                    sprite.scale.set(result.transformScale || 0, result.transformScale || 0);
+                    const scale = result.transformScale ?? 1;
+                    sprite.scale.set(scale, scale);
+                    Reflect.set(sprite, 'transformScale', scale);
                 } else {
                     Reflect.set(sprite, key, result[key]);
                 }
