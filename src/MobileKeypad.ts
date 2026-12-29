@@ -84,11 +84,34 @@ function getLayoutForScene(sceneName: string): SceneKeypadLayout | null {
             return {
                 sceneTitle: 'Title',
                 variant: 'compact',
-                mainCols: 10,
+                mainCols: 12,
                 mainRows: 1,
                 keys: [
-                    { label: 'E', sublabel: 'Edit', keyCode: K.E, row: 1, colStart: 1, colSpan: 4, tone: 'accent' },
-                    { label: 'P', sublabel: 'Play', keyCode: K.P, row: 1, colStart: 7, colSpan: 4, tone: 'green' }
+                    { label: 'P', sublabel: 'Play', keyCode: K.P, row: 1, colStart: 1, colSpan: 4, tone: 'green' },
+                    { label: 'E', sublabel: 'Edit', keyCode: K.E, row: 1, colStart: 5, colSpan: 4, tone: 'accent' },
+                    { label: 'S', sublabel: 'Config', keyCode: K.S, row: 1, colStart: 9, colSpan: 4, tone: 'bonus' }
+                ]
+            };
+        case 'SceneSettings':
+            return {
+                sceneTitle: 'Settings',
+                variant: 'compact',
+                mainCols: 12,
+                mainRows: 1,
+                keys: [
+                    { label: 'Esc', keyCode: K.ESC, row: 1, colStart: 1, colSpan: 4, tone: 'danger' },
+                    { label: 'Enter', keyCode: K.ENTER, row: 1, colStart: 8, colSpan: 5, tone: 'accent' }
+                ]
+            };
+        case 'SceneOffsetCalibration':
+            return {
+                sceneTitle: 'Offset',
+                variant: 'compact',
+                mainCols: 12,
+                mainRows: 1,
+                keys: [
+                    { label: 'Esc', keyCode: K.ESC, row: 1, colStart: 1, colSpan: 4, tone: 'danger' },
+                    { label: 'Space', sublabel: 'Tap', keyCode: K.SPACE, row: 1, colStart: 6, colSpan: 7, tone: 'bonus' }
                 ]
             };
         case 'SceneMusicSelect':

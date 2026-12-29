@@ -80,6 +80,14 @@ export default class Audio {
         return true;
     }
 
+    getAudioContextTime(): number | null {
+        this.ensureAudioContext();
+        if (typeof actx === 'undefined' || !actx) {
+            return null;
+        }
+        return actx.currentTime;
+    }
+
     /**
      * Synthesizes 4 distinct Cyber Transit WebAudio hit sounds with zero latency:
      * - orange (F/J): punchy electronic sub-bass pulse
@@ -87,12 +95,12 @@ export default class Audio {
      * - slider / sliderRelease: smooth futuristic magnetic chord lock & chime release
      * - bonus  (Space): ascending harmonic warp arpeggio
      */
-    playHitSound(kind: HitSoundKind) {
+    playHitSound(kind: HitSoundKind, delaySeconds = 0) {
         this.ensureAudioContext();
         if (typeof actx === 'undefined' || !actx) {
             return false;
         }
-        const now = actx.currentTime;
+        const now = actx.currentTime + Math.max(0, delaySeconds);
 
         if (kind === 'orange') {
             // Tight electronic bass punch (low frequency body + clean transient click)

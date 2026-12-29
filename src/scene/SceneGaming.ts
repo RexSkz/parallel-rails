@@ -667,23 +667,27 @@ export default class SceneGaming extends SceneBase {
             this.enterPause();
             return;
         }
-        let time = 0;
+        const audioOffsetSec = G.settings.getAudioOffsetMs() / 1000;
+        let rawTime = 0;
         if (this.countDownTime === null) {
-            time = G.audio.getCurrentPlayTime(this.audio);
-            this.updateTimingCursor(time * 1000);
+            rawTime = G.audio.getCurrentPlayTime(this.audio);
         } else if (this.countDownTime >= 0) {
             this.audio.playFrom(0);
             this.audio.fadeIn(0);
             this.countDownTime = null;
-            this.updateTimingCursor(0);
+            rawTime = 0;
         } else if (this.countDownTime < 0) {
-            time = this.countDownTime;
+            rawTime = this.countDownTime;
             this.countDownTime += 1 / 60;
             if (this.countDownTime >= -1) {
                 this.hitObjectWindow.hitObjectStage.alpha = 1;
             } else {
                 this.hitObjectWindow.hitObjectStage.alpha = 2 + this.countDownTime;
             }
+        }
+        const time = rawTime - audioOffsetSec;
+        if (this.countDownTime === null) {
+            this.updateTimingCursor(Math.max(0, time * 1000));
         }
 
         const activeRailY = this.hitObjectWindow.getRailY(0, G.viewport.height);
@@ -988,6 +992,7 @@ export default class SceneGaming extends SceneBase {
             playback: {
                 currentTime: Number(this.data.currentTime.toFixed(3)),
                 duration: Number(this.data.duration.toFixed(3)),
+                audioOffsetMs: G.settings.getAudioOffsetMs(),
                 audioPlaying: Boolean(this.audio?.playing),
                 countDownTime: this.countDownTime === null ? null : Number(this.countDownTime.toFixed(3))
             },

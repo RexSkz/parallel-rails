@@ -5,13 +5,31 @@
 import G from './Global';
 
 const BRIGHTNESS_STORAGE_KEY = 'parallel-rails-bg-brightness';
+const AUDIO_OFFSET_STORAGE_KEY = 'parallel-rails-audio-offset';
 const CONTROL_ID = 'parallel-rails-bg-control';
 
 const DEFAULT_BRIGHTNESS = 0.55;
 const MIN_BRIGHTNESS = 0.1;
 const MAX_BRIGHTNESS = 1.0;
 
+export type AudioOffsetPresetId = 'wireless' | 'wired';
+export type AudioOffsetState = {
+    activePreset: AudioOffsetPresetId;
+    presets: Record<AudioOffsetPresetId, number>;
+};
+
+export const MIN_AUDIO_OFFSET_MS = -500;
+export const MAX_AUDIO_OFFSET_MS = 500;
+const DEFAULT_AUDIO_OFFSET_STATE: AudioOffsetState = {
+    activePreset: 'wired',
+    presets: {
+        wireless: 180,
+        wired: 0
+    }
+};
+
 type BrightnessListener = (brightness: number, dimAlpha: number) => void;
+type AudioOffsetListener = (state: AudioOffsetState) => void;
 
 const PRESETS = [
     { label: '专注', value: 0.22 },
@@ -21,7 +39,9 @@ const PRESETS = [
 
 export default class Settings {
     private bgBrightness: number;
+    private audioOffsetState: AudioOffsetState;
     private listeners: Set<BrightnessListener>;
+    private offsetListeners: Set<AudioOffsetListener>;
     private root: HTMLDivElement | null;
     private triggerBtn: HTMLButtonElement | null;
     private fullscreenBtn: HTMLButtonElement | null;
@@ -34,7 +54,9 @@ export default class Settings {
 
     constructor() {
         this.bgBrightness = this.loadBrightness();
+        this.audioOffsetState = this.loadAudioOffsetState();
         this.listeners = new Set();
+        this.offsetListeners = new Set();
         this.root = null;
         this.triggerBtn = null;
         this.fullscreenBtn = null;
@@ -323,6 +345,87 @@ export default class Settings {
             // ignore storage errors
         }
         return DEFAULT_BRIGHTNESS;
+    }
+
+    getAudioOffsetMs(): number {
+        return this.audioOffsetState.presets[this.audioOffsetState.activePreset];
+    }
+
+    getAudioOffsetState(): AudioOffsetState {
+        return {
+            activePreset: this.audioOffsetState.activePreset,
+            presets: {
+                wireless: this.audioOffsetState.presets.wireless,
+                wired: this.audioOffsetState.presets.wired
+            }
+        };
+    }
+
+    applyAudioOffset(preset: AudioOffsetPresetId, offsetMs: number): AudioOffsetState {
+        const clamped = this.clampAudioOffset(offsetMs);
+        this.audioOffsetState = {
+            activePreset: preset,
+            presets: {
+                ...this.audioOffsetState.presets,
+                [preset]: clamped
+            }
+        };
+        this.saveAudioOffsetState();
+        const snapshot = this.getAudioOffsetState();
+        for (const listener of this.offsetListeners) {
+            listener(snapshot);
+        }
+        return snapshot;
+    }
+
+    onAudioOffsetChange(listener: AudioOffsetListener): () => void {
+        this.offsetListeners.add(listener);
+        listener(this.getAudioOffsetState());
+        return () => {
+            this.offsetListeners.delete(listener);
+        };
+    }
+
+    private clampAudioOffset(value: unknown): number {
+        const parsed = Number(value);
+        if (!Number.isFinite(parsed)) {
+            return 0;
+        }
+        return Math.min(MAX_AUDIO_OFFSET_MS, Math.max(MIN_AUDIO_OFFSET_MS, Math.round(parsed)));
+    }
+
+    private loadAudioOffsetState(): AudioOffsetState {
+        try {
+            const raw = localStorage.getItem(AUDIO_OFFSET_STORAGE_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw) as Partial<AudioOffsetState>;
+                const activePreset: AudioOffsetPresetId = parsed.activePreset === 'wireless' ? 'wireless' : 'wired';
+                const wireless = parsed.presets?.wireless !== undefined
+                    ? this.clampAudioOffset(parsed.presets.wireless)
+                    : DEFAULT_AUDIO_OFFSET_STATE.presets.wireless;
+                const wired = parsed.presets?.wired !== undefined
+                    ? this.clampAudioOffset(parsed.presets.wired)
+                    : DEFAULT_AUDIO_OFFSET_STATE.presets.wired;
+                return {
+                    activePreset,
+                    presets: { wireless, wired }
+                };
+            }
+        } catch {
+            // ignore storage errors
+        }
+        return {
+            activePreset: DEFAULT_AUDIO_OFFSET_STATE.activePreset,
+            presets: { ...DEFAULT_AUDIO_OFFSET_STATE.presets }
+        };
+    }
+
+    private saveAudioOffsetState() {
+        try {
+            localStorage.setItem(AUDIO_OFFSET_STORAGE_KEY, JSON.stringify(this.audioOffsetState));
+        } catch {
+            // ignore storage errors
+        }
     }
 
     private saveBrightness() {

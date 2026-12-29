@@ -1139,3 +1139,565 @@ body {
     border-color: #67e8f9;
     color: #fff;
 }
+
+/* Audio Offset Calibration Scene (Spacious Combined A+B, English Cyber Transit UI) */
+.offset-calib-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 8200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 58px 24px 24px;
+    box-sizing: border-box;
+    overflow-y: auto;
+    pointer-events: auto;
+}
+.offset-calib-shell {
+    width: min(920px, 100%);
+    border-radius: 16px;
+    border: 1px solid rgba(56, 189, 248, 0.42);
+    background:
+        radial-gradient(circle at 16% 24%, rgba(56, 189, 248, 0.14), transparent 52%),
+        radial-gradient(circle at 86% 80%, rgba(250, 204, 21, 0.08), transparent 46%),
+        rgba(8, 16, 30, 0.9);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(103, 232, 249, 0.3);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    padding: 22px 26px 26px;
+    box-sizing: border-box;
+    color: #f0f7ff;
+}
+.offset-calib-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+}
+.offset-calib-title {
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: #67e8f9;
+}
+.offset-calib-back {
+    appearance: none;
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 7px 14px;
+    border-radius: 8px;
+    background: rgba(15, 29, 51, 0.9);
+    border: 1px solid rgba(148, 180, 209, 0.45);
+    color: #cbd5e1;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.offset-calib-back:hover {
+    border-color: #67e8f9;
+    background: rgba(56, 189, 248, 0.2);
+    color: #ffffff;
+}
+
+/* 90 BPM Auto-Hit Bonus Preview Rail */
+.offset-rail-box {
+    position: relative;
+    height: 144px;
+    border-radius: 12px;
+    background: rgba(6, 12, 24, 0.78);
+    border: 1px solid rgba(56, 189, 248, 0.34);
+    overflow: hidden;
+}
+.offset-rail-top-bar {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    top: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    z-index: 6;
+}
+.offset-rail-label {
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: #7dd3fc;
+}
+.offset-rail-pill {
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.58);
+    color: #6ee7b7;
+    white-space: nowrap;
+}
+.offset-rail-pill.is-paused {
+    background: rgba(250, 204, 21, 0.16);
+    border-color: rgba(250, 204, 21, 0.65);
+    color: #fde047;
+}
+.offset-rail-track-sub {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.12);
+}
+.offset-rail-track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 56%;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.9);
+    box-shadow: 0 0 12px rgba(56, 232, 255, 0.45);
+}
+.offset-judge-line {
+    position: absolute;
+    left: 108px;
+    top: 34px;
+    bottom: 14px;
+    width: 2px;
+    background: rgba(255, 255, 255, 0.88);
+    box-shadow: 0 0 12px rgba(56, 232, 255, 0.65);
+    z-index: 3;
+}
+.offset-judge-ring {
+    position: absolute;
+    left: 108px;
+    top: 56%;
+    width: 44px;
+    height: 44px;
+    margin-left: -22px;
+    margin-top: -22px;
+    border-radius: 50%;
+    border: 2.5px solid #ffffff;
+    box-shadow: 0 0 0 5px rgba(56, 232, 255, 0.18), inset 0 0 10px rgba(56, 232, 255, 0.3);
+    transition: transform 0.08s ease, box-shadow 0.08s ease, border-color 0.08s ease;
+    z-index: 4;
+}
+.offset-judge-ring.hit {
+    transform: scale(1.22);
+    border-color: #fde047;
+    box-shadow: 0 0 0 10px rgba(250, 204, 21, 0.34), 0 0 24px rgba(250, 204, 21, 0.88);
+}
+.offset-notes-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    pointer-events: none;
+}
+.offset-beat-barline {
+    position: absolute;
+    top: 36px;
+    bottom: 14px;
+    width: 1px;
+    background: rgba(255, 255, 255, 0.16);
+}
+.offset-bonus-note {
+    position: absolute;
+    top: 56%;
+    width: 28px;
+    height: 28px;
+    margin-left: -14px;
+    margin-top: -14px;
+}
+.offset-bonus-diamond {
+    width: 28px;
+    height: 28px;
+    transform: rotate(45deg);
+    background: radial-gradient(circle, #fef08a 0%, #facc15 48%, #713f12 100%);
+    border: 2.2px solid #fde047;
+    box-shadow: 0 0 16px rgba(250, 204, 21, 0.72), 0 0 0 3px rgba(250, 204, 21, 0.18);
+    border-radius: 3px;
+}
+.offset-bonus-tag {
+    position: absolute;
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: #fde047;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+/* Deviation Ruler */
+.offset-ruler-strip {
+    margin-top: 16px;
+    padding: 13px 16px;
+    border-radius: 12px;
+    background: rgba(6, 12, 24, 0.76);
+    border: 1px solid rgba(56, 189, 248, 0.26);
+}
+.offset-ruler-labels {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 10.5px;
+    color: #94a3b8;
+    margin-bottom: 9px;
+}
+.offset-ruler-summary {
+    color: #67e8f9;
+    font-weight: 700;
+    text-align: center;
+}
+.offset-ruler-bar {
+    position: relative;
+    height: 22px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(56, 189, 248, 0.14) 0%, rgba(52, 211, 153, 0.24) 50%, rgba(250, 204, 21, 0.16) 100%);
+    border: 1px solid rgba(148, 180, 209, 0.28);
+}
+.offset-ruler-zero {
+    position: absolute;
+    left: 50%;
+    top: -4px;
+    bottom: -4px;
+    width: 2px;
+    background: #ffffff;
+}
+.offset-ruler-pin {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    width: 3px;
+    border-radius: 2px;
+    background: #facc15;
+    box-shadow: 0 0 8px rgba(250, 204, 21, 0.85);
+}
+.offset-ruler-avg {
+    position: absolute;
+    top: -5px;
+    bottom: -5px;
+    width: 4px;
+    border-radius: 2px;
+    background: #38e8ff;
+    box-shadow: 0 0 12px rgba(56, 232, 255, 0.95);
+    transition: left 0.2s ease;
+}
+
+/* Two-Column Control Deck */
+.offset-two-col {
+    display: grid;
+    grid-template-columns: 1.06fr 1fr;
+    gap: 18px;
+    margin-top: 16px;
+}
+@media (max-width: 720px) {
+    .offset-two-col {
+        grid-template-columns: 1fr;
+    }
+}
+.offset-panel {
+    background: rgba(12, 24, 44, 0.82);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    border-radius: 12px;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+}
+.offset-panel-title {
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #7dd3fc;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    white-space: nowrap;
+}
+.offset-calib-status {
+    color: #fde047;
+    white-space: nowrap;
+}
+.offset-save-state {
+    color: #6ee7b7;
+    white-space: nowrap;
+}
+.offset-save-state.is-pending {
+    color: #fde047;
+}
+.offset-guide-box {
+    padding: 12px 14px;
+    border-radius: 9px;
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.26);
+    font-size: 12px;
+    line-height: 1.62;
+    color: #dbeafe;
+}
+.offset-guide-box strong {
+    color: #fde047;
+}
+.offset-kbd {
+    display: inline-block;
+    padding: 0 6px;
+    border-radius: 4px;
+    background: rgba(6, 11, 20, 0.88);
+    border: 1px solid rgba(250, 204, 21, 0.72);
+    color: #fde047;
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+}
+.offset-beat-dots {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+.offset-beat-dot {
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 180, 209, 0.28);
+    background: rgba(6, 11, 20, 0.74);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: #94a3b8;
+    transition: all 0.1s ease;
+}
+.offset-beat-dot.don {
+    border-color: rgba(251, 146, 60, 0.55);
+    color: #fdba74;
+}
+.offset-beat-dot.bonus {
+    border-color: rgba(250, 204, 21, 0.88);
+    color: #fef08a;
+    background: rgba(250, 204, 21, 0.16);
+    box-shadow: 0 0 12px rgba(250, 204, 21, 0.24);
+}
+.offset-beat-dot.is-lit {
+    border-color: #38e8ff;
+    background: rgba(56, 189, 248, 0.28);
+    color: #ffffff;
+    box-shadow: 0 0 14px rgba(56, 232, 255, 0.55);
+}
+.offset-samples-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+.offset-sample-chip {
+    text-align: center;
+    padding: 7px 4px;
+    border-radius: 7px;
+    background: rgba(6, 11, 20, 0.76);
+    border: 1px solid rgba(56, 189, 248, 0.24);
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 11.5px;
+    color: #94a3b8;
+}
+.offset-sample-chip.is-recorded {
+    border-color: rgba(56, 232, 255, 0.55);
+    color: #67e8f9;
+}
+.offset-sample-chip small {
+    display: block;
+    font-size: 8.5px;
+    color: #64748b;
+    margin-bottom: 2px;
+}
+.offset-action-btn {
+    appearance: none;
+    border: 1.5px solid #facc15;
+    background: rgba(250, 204, 21, 0.18);
+    color: #fef9c3;
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    padding: 11px 16px;
+    border-radius: 9px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+}
+.offset-action-btn:hover {
+    background: rgba(250, 204, 21, 0.3);
+}
+.offset-action-btn.is-running {
+    border-color: #f87171;
+    background: rgba(239, 68, 68, 0.2);
+    color: #fecaca;
+}
+.offset-action-btn.cyan {
+    border-color: #38e8ff;
+    background: rgba(56, 189, 248, 0.2);
+    color: #e0f2fe;
+    padding: 9px 20px;
+    margin-left: auto;
+    flex: 0 0 auto;
+}
+.offset-action-btn.cyan:hover {
+    background: rgba(56, 189, 248, 0.34);
+}
+.offset-action-btn.cyan.pending {
+    border-color: #facc15;
+    background: rgba(250, 204, 21, 0.24);
+    color: #fef08a;
+    box-shadow: 0 0 14px rgba(250, 204, 21, 0.3);
+}
+.offset-preset-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+.offset-preset-card {
+    appearance: none;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding: 12px 13px;
+    border-radius: 10px;
+    border: 1px solid rgba(148, 180, 209, 0.34);
+    background: rgba(6, 11, 20, 0.74);
+    color: #cbd5e1;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.offset-preset-card:hover {
+    border-color: rgba(56, 232, 255, 0.72);
+}
+.offset-preset-card.selected {
+    border-color: #38e8ff;
+    background: rgba(56, 189, 248, 0.16);
+    color: #ffffff;
+    box-shadow: 0 0 14px rgba(56, 232, 255, 0.18);
+}
+.offset-preset-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.offset-preset-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+.offset-preset-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #67e8f9;
+    flex: 0 0 auto;
+}
+.offset-preset-card.selected .offset-preset-icon {
+    background: rgba(56, 232, 255, 0.24);
+    border-color: #38e8ff;
+    color: #ffffff;
+}
+.offset-preset-name {
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+.offset-preset-val {
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: #7dd3fc;
+}
+.offset-preset-active-dot {
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.22);
+    border: 1px solid rgba(52, 211, 153, 0.65);
+    color: #6ee7b7;
+    visibility: hidden;
+}
+.offset-preset-card.is-applied .offset-preset-active-dot {
+    visibility: visible;
+}
+.offset-input-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.offset-num-input {
+    width: 120px;
+    height: 42px;
+    border-radius: 9px;
+    border: 1.5px solid rgba(56, 232, 255, 0.65);
+    background: rgba(6, 11, 20, 0.88);
+    color: #ffffff;
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 20px;
+    font-weight: 700;
+    text-align: center;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+}
+.offset-num-input:focus {
+    border-color: #67e8f9;
+    box-shadow: 0 0 12px rgba(56, 232, 255, 0.28);
+}
+.offset-unit {
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 13.5px;
+    color: #7dd3fc;
+    font-weight: 700;
+}
+.offset-nudge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+.offset-mini-btn {
+    appearance: none;
+    border: 1px solid rgba(56, 189, 248, 0.36);
+    background: rgba(15, 29, 51, 0.88);
+    color: #e2f2ff;
+    font-family: Consolas, "JetBrains Mono", monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 7px 11px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.offset-mini-btn:hover {
+    border-color: #67e8f9;
+    background: rgba(56, 189, 248, 0.24);
+}
+.offset-hint-text {
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #94a3b8;
+    margin-top: auto;
+}

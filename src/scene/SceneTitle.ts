@@ -8,6 +8,7 @@ import G from '../Global';
 import { CYBER_THEME } from '../Theme';
 import SceneBase from './SceneBase';
 import SceneMusicSelect from './SceneMusicSelect';
+import SceneSettings from './SceneSettings';
 import type { SceneDebugSnapshot } from '../types';
 
 export default class SceneTitle extends SceneBase {
@@ -72,7 +73,7 @@ export default class SceneTitle extends SceneBase {
 
         // Centered frosted Cyber Transit hero card
         const cardW = 540;
-        const cardH = 310;
+        const cardH = 382;
         const hero = new Container();
         hero.label = 'TITLE_HERO_CARD';
 
@@ -127,11 +128,26 @@ export default class SceneTitle extends SceneBase {
         editBtn.y = 184;
         hero.addChild(editBtn);
 
-        const footer = G.graphics.createText('Press [P] or [E], or click a terminal mode above', {
+        const offsetState = G.settings.getAudioOffsetState();
+        const activeOffsetMs = offsetState.presets[offsetState.activePreset];
+        const offsetBadge = `${activeOffsetMs > 0 ? '+' : ''}${activeOffsetMs} ms →`;
+        const settingsBtn = this.createWideActionButton(
+            'SETTINGS',
+            'AUDIO OFFSET & SYSTEM · KEY [S]',
+            offsetBadge,
+            CYBER_THEME.bonusGold,
+            cardW - 84,
+            () => this.enterSettings()
+        );
+        settingsBtn.x = 42;
+        settingsBtn.y = 266;
+        hero.addChild(settingsBtn);
+
+        const footer = G.graphics.createText('Press [P], [E], or [S], or click a terminal mode above', {
             fontFamily: CYBER_THEME.fontMono,
             fontSize: 11,
             fill: CYBER_THEME.textMuted
-        }, { x: 0, y: 274 });
+        }, { x: 0, y: 344 });
         footer.x = (cardW - footer.width) * 0.5;
         hero.addChild(footer);
 
@@ -183,6 +199,61 @@ export default class SceneTitle extends SceneBase {
         return btn;
     }
 
+    private createWideActionButton(
+        title: string,
+        hint: string,
+        rightLabel: string,
+        accent: number,
+        btnW: number,
+        onClick: () => void
+    ): Container {
+        const btnH = 58;
+        const btn = new Container();
+        btn.label = `BTN_${title}`;
+        btn.eventMode = 'static';
+        btn.cursor = 'pointer';
+
+        const bg = new Graphics();
+        const drawBg = (hovered: boolean) => {
+            bg.clear();
+            bg.roundRect(0, 0, btnW, btnH, 10);
+            bg.fill({ color: hovered ? accent : CYBER_THEME.panelBgAlt, alpha: hovered ? 0.2 : 0.85 });
+            bg.stroke({ width: hovered ? 2 : 1.2, color: accent, alpha: hovered ? 0.98 : 0.68 });
+            bg.roundRect(12, 12, 4, btnH - 24, 2).fill({ color: accent, alpha: 0.95 });
+        };
+        drawBg(false);
+        btn.addChild(bg);
+
+        const titleTxt = G.graphics.createText(title, {
+            fontFamily: CYBER_THEME.fontSans,
+            fontSize: 15,
+            fontWeight: '700',
+            letterSpacing: 1,
+            fill: CYBER_THEME.textPrimary
+        }, { x: 28, y: 11 });
+        const hintTxt = G.graphics.createText(hint, {
+            fontFamily: CYBER_THEME.fontMono,
+            fontSize: 10.5,
+            fill: CYBER_THEME.textSecondary
+        }, { x: 28, y: 34 });
+        const rightTxt = G.graphics.createText(rightLabel, {
+            fontFamily: CYBER_THEME.fontMono,
+            fontSize: 12,
+            fontWeight: '700',
+            fill: CYBER_THEME.textGold
+        }, { x: btnW - 18, y: btnH * 0.5 });
+        rightTxt.anchor.set(1, 0.5);
+
+        btn.addChild(titleTxt);
+        btn.addChild(hintTxt);
+        btn.addChild(rightTxt);
+
+        btn.on('pointerover', () => drawBg(true));
+        btn.on('pointerout', () => drawBg(false));
+        btn.on('pointertap', () => onClick());
+        return btn;
+    }
+
     private enterMode(mode: 'play' | 'edit') {
         if (G.scene !== this) {
             return;
@@ -190,6 +261,14 @@ export default class SceneTitle extends SceneBase {
         G.audio.playSE('se/menu-click.mp3');
         G.mode = mode;
         G.scene = new SceneMusicSelect();
+    }
+
+    private enterSettings() {
+        if (G.scene !== this) {
+            return;
+        }
+        G.audio.playSE('se/menu-click.mp3');
+        G.scene = new SceneSettings();
     }
 
     private drawAmbientRails() {
@@ -222,6 +301,8 @@ export default class SceneTitle extends SceneBase {
             this.enterMode('play');
         } else if (G.input.isPressed(G.input.E)) {
             this.enterMode('edit');
+        } else if (G.input.isPressed(G.input.S)) {
+            this.enterSettings();
         }
     }
 
@@ -273,7 +354,7 @@ export default class SceneTitle extends SceneBase {
         return [
             `titleTimer=${this.titleTextTimer}`,
             `titleText=${this.titleText}`,
-            'shortcuts=P(play), E(edit)'
+            'shortcuts=P(play), E(edit), S(settings)'
         ];
     }
 }
