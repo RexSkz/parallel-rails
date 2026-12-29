@@ -43,4 +43,13 @@
     "bg": "yawaraka/yawaraka.jpg",
     "pr": "yawaraka/yawaraka.pr",
     "previewTime": 19080
+}, {
+    "name": "Midsummer Festival",
+    "creator": "skywalker_z",
+    "artist": "Amane",
+    "version": "normal",
+    "audio": "midsummer-festival/midsummer-festival.mp3",
+    "bg": "midsummer-festival/midsummer-festival.jpg",
+    "pr": "midsummer-festival/midsummer-festival.pr",
+    "previewTime": 0
 }]
